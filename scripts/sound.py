@@ -97,6 +97,25 @@ def load(path):
 
 
 def at_level(x, target):
+    """Рівень суцільного матеріалу (музика) — по ВСЬОМУ файлу, із гейтом.
+
+    Раніше мірялися перші 0.3 с — і трек із тихим вступом чи наростанням
+    отримував стільки ж dB угору, скільки мав отримати вниз. На заглушці
+    це дало +17.4 dB: музика йшла врівень із голосом.
+    """
+    cur = lufs_integrated(x)
+    if not np.isfinite(cur):
+        cur = lufs(x)
+    return x * 10 ** ((target - cur) / 20)
+
+
+def at_level_hit(x, target):
+    """Рівень одноразового звуку (ефект) — по АТАЦІ, перші 0.3 с.
+
+    Ефект чути за атакою, а не за середнім по файлу: якщо міряти цілий
+    файл із хвостом реверберації, короткий звук виходить різкішим, ніж
+    задано. Тому тут window лишається — це не той самий випадок, що музика.
+    """
     head = x[:int(0.3 * SR)] if len(x) > int(0.3 * SR) else x
     return x * 10 ** ((target - lufs(head)) / 20)
 
@@ -190,7 +209,7 @@ def main(voice_path, timeline_path, out_path, music=None):
 
     mix = np.zeros(len(v))
     for t, name, g in pick(events(T, base, manifest)):
-        s = at_level(load(PACK / name), g)
+        s = at_level_hit(load(PACK / name), g)
         i = int(t * SR)
         n = min(len(s), len(mix) - i)
         if n > 0 and i >= 0:
@@ -213,6 +232,9 @@ def main(voice_path, timeline_path, out_path, music=None):
         m[-fade:] *= np.linspace(1, 0, fade)
         m[:int(0.3 * SR)] *= np.linspace(0, 1, int(0.3 * SR))
         out = out + m
+        # окрема доріжка музики — щоб перевірка міряла її рівень проти голосу
+        wavfile.write(str(Path(out_path).with_name("music_only.wav")), SR,
+                      (np.clip(m, -1, 1) * 32767).astype(np.int16))
 
     out *= 10 ** ((TARGET_LUFS - lufs_integrated(out)) / 20)
     out = limiter(out)

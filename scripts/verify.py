@@ -64,6 +64,9 @@ def transcribe(path):
     return [[w.start, w.end, w.word] for s in segs for w in s.words]
 
 
+MUSIC_MIN_UNDER = 14.0   # мінімальний відрив музики від голосу
+
+
 def main(video, timeline_path, expect=None):
     import os
     T = json.load(open(timeline_path))
@@ -87,6 +90,21 @@ def main(video, timeline_path, expect=None):
     joins = [v[0] for v in T["bounds"].values()] + [v[1] for v in T["bounds"].values()]
     def at_join(t, d):
         return any(abs(t - j) < 0.25 or abs(t + d - j) < 0.25 for j in joins)
+    # Музика не має підбиратися до голосу. Рівень міряємо по всьому
+    # матеріалу: колись він рахувався по перших 0.3 с, і трек із тихим
+    # вступом ішов у мікс на 17 dB гучніше, ніж мав.
+    mp = Path(video).parent / "music_only.wav"
+    if not mp.exists():
+        mp = Path("music_only.wav")
+    if mp.exists() and os.path.getsize(mp) > 4000:
+        import sound as _S
+        mus = _S.lufs_integrated(_S.load(str(mp)))
+        voc = _S.lufs_integrated(_S.load("voice.wav")) if os.path.exists("voice.wav") else None
+        if voc is not None:
+            d = voc - mus
+            (oks if d >= MUSIC_MIN_UNDER else fails).append(
+                f"музика на {d:.1f} dB під голосом (треба ≥ {MUSIC_MIN_UNDER:.0f})")
+
     # Паузи міряємо по ГОЛОСУ, а не по фінальному міксу: музика не падає
     # до тиші між фразами, зате провалюється між акордами — і детектор
     # починає рахувати ці провали за паузи мовлення.
