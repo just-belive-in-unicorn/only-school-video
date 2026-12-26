@@ -24,8 +24,10 @@ if (typeof document !== 'undefined') {
   continueRender(fontHandle);
 }
 
-const PURPLE = '#5F4A8B';
-const YELLOW = '#FCD213';
+const MAIN: string = (T as any).main ?? '#5F4A8B';
+const ACCENT: string = (T as any).accent ?? '#FCD213';
+const PURPLE = MAIN;
+const YELLOW = ACCENT;
 const INK = '#1A1A1A';
 const GREEN = '#1FA971';
 const SUB_TOP: number = (T as any).subtitle_top ?? 1180;
@@ -44,84 +46,72 @@ const pad = (n: number) => String(n).padStart(4, '0');
 const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   const a = Math.round(T.title.a * fps);
   const b = Math.round(T.title.b * fps);
-  if (frame < a - 1 || frame > b) return null;
+  if (frame < a || frame > b) return null;
 
-  const lines = T.title.text.split('<br>').map((l) => l.split(' '));
+  const lines = T.title.text.split('<br>');
+  // затемнення з'являється РАЗОМ із першою літерою однією кривою:
+  // окремий фейд читався як спалах перед текстом
+  const inK = interpolate(frame, [a, a + 7], [0, 1], {
+    extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic),
+  });
   const out = interpolate(frame, [b - 7, b], [1, 0], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.cubic),
   });
-  const scrim = interpolate(frame, [a, a + 6, b - 6, b], [0, 1, 1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
+  const k = Math.min(inK, out);
 
   let idx = 0;
   return (
     <>
       <AbsoluteFill
         style={{
-          background: 'linear-gradient(to top, rgba(0,0,0,.54) 0%, rgba(0,0,0,.42) 24%, rgba(0,0,0,0) 48%)',
-          opacity: scrim,
+          background: 'linear-gradient(to top, rgba(0,0,0,.56) 0%, rgba(0,0,0,.50) 46%, rgba(0,0,0,.40) 56%, rgba(0,0,0,0) 70%)',
+          opacity: k,
         }}
       />
-      <div
-        style={{
-          position: 'absolute', left: 0, right: 0, top: 1000,
-          textAlign: 'center', opacity: out,
-        }}
-      >
-        {lines.map((wordsOfLine, li) => (
-          <div
-            key={li}
-            style={{
-              height: 118, overflow: 'hidden', position: 'relative',
-              display: 'flex', justifyContent: 'center', alignItems: 'flex-end',
-            }}
-          >
-            {wordsOfLine.map((word, wi) => {
-              // прозорість анімується на слово цілком: коли кожен гліф
-              // проявляється окремо, рядок мерехтить
-              const wordStart = a + idx * 0.75;
-              const wordOpacity = Math.min(1, Math.max((frame - wordStart) / 5, 0));
-              return (
-              <span
-                key={wi}
-                style={{
-                  display: 'inline-block', marginRight: 20, whiteSpace: 'nowrap',
-                  opacity: wordOpacity,
-                }}
-              >
-                {word.split('').map((ch, ci) => {
-                  // bottom-up-letters: кожна літера піднімається з-під базової
-                  // лінії на 0.85em, крок 0.025 с, крива back.out(1.7)
-                  const d = a + idx++ * 0.75;
-                  const p = Math.min(Math.max((frame - d) / 13, 0), 1);
-                  const k = backOut(p);
-                  return (
-                    <span
-                      key={ci}
-                      style={{
-                        display: 'inline-block',
-                        fontFamily: 'Druk', fontSize: 112, lineHeight: '112px', color: '#fff',
-                        textShadow: '0 4px 28px rgba(0,0,0,.45)',
-                        transform: `translate3d(0, ${(1 - k) * 95}px, 0)`,
-                      }}
-                    >
-                      {ch}
-                    </span>
-                  );
-                })}
-              </span>
-              );
-            })}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 1008, textAlign: 'center', opacity: out }}>
+        {lines.map((line, li) => (
+          <div key={li} style={{ height: 108, overflow: 'hidden', position: 'relative' }}>
+            <div style={{ position: 'absolute', inset: 0, display: 'flex',
+                          justifyContent: 'center', alignItems: 'flex-end' }}>
+              {line.split(' ').map((word, wi) => (
+                <span key={wi} style={{ display: 'inline-block', marginRight: 24, whiteSpace: 'nowrap' }}>
+                  {word.replace(/\*/g, '').split('').map((ch, ci) => {
+                    const plain = word.replace(/\*/g, '');
+                    const acc = /\*/.test(word) && ci === plain.length - (plain.endsWith('?') ? 2 : 1);
+                    // Весь текст присутній у розмітці з першого кадру, тому
+                    // рядок не перецентровується на кожній новій літері.
+                    // Анімуємо лише підйом з-під маски — без власної
+                    // прозорості в літери, інакше вона мерехтить.
+                    const d = a + idx++ * 0.45;
+                    const p = Math.min(Math.max((frame - d) / 10, 0), 1);
+                    const rise = (1 - backOut(p)) * 108;
+                    return (
+                      <span
+                        key={ci}
+                        style={{
+                          display: 'inline-block',
+                          fontFamily: 'Druk', fontSize: 112, lineHeight: '101px',
+                          letterSpacing: '-0.05em',
+                          color: acc ? ACCENT : '#fff',
+                          textShadow: '0 2px 10px rgba(0,0,0,.92), 0 6px 30px rgba(0,0,0,.62)',
+                          transform: `translate3d(0, ${rise}px, 0)`,
+                        }}
+                      >
+                        {ch}
+                      </span>
+                    );
+                  })}
+                </span>
+              ))}
+            </div>
           </div>
         ))}
-        {/* жовта лінія розкривається від центру під другим рядком */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
           <div
             style={{
-              height: 10, borderRadius: 5, background: YELLOW,
+              height: 12, borderRadius: 6, background: ACCENT,
               width: interpolate(
-                spring({ frame: frame - (a + 8), fps, config: { damping: 16, mass: 0.6, stiffness: 150 } }),
+                spring({ frame: frame - (a + 11), fps, config: { damping: 16, mass: 0.6, stiffness: 150 } }),
                 [0, 1], [0, 520],
               ),
             }}
@@ -132,11 +122,57 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   );
 };
 
+/** Картка-опора: правило і пари «неправильно → правильно».
+ *  Для розмовного формату — анімаційний супровід, що тримає зміст у кадрі. */
+const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
+  const card = (T as any).card;
+  if (!card) return null;
+  const a = Math.round(card.a * fps);
+  if (frame < a) return null;
+  const k = spring({ frame: frame - a, fps, config: { damping: 16, mass: 0.6, stiffness: 150 } });
+  const t = frame / fps;
+  return (
+    <div
+      style={{
+        position: 'absolute', left: 180, width: 720, top: card.top ?? 880,
+        transform: `translateY(${interpolate(k, [0, 1], [26, 0])}px) scale(${interpolate(k, [0, 1], [0.96, 1])})`,
+        opacity: k,
+        background: '#fff', borderRadius: 28, padding: '24px 28px',
+        boxShadow: '0 14px 44px rgba(0,0,0,.28)',
+      }}
+    >
+      <div style={{ fontFamily: 'Gilroy', fontSize: 34, lineHeight: '44px', color: INK, fontWeight: 600 }}>
+        {card.rule}
+      </div>
+      {(card.pairs ?? []).map((p: any, i: number) => {
+        const pa = Math.round(p.a * fps);
+        if (frame < pa) return null;
+        const pk = spring({ frame: frame - pa, fps, config: { damping: 15, mass: 0.55, stiffness: 170 } });
+        return (
+          <div
+            key={i}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 12, marginTop: 14,
+              opacity: pk, transform: `translateX(${interpolate(pk, [0, 1], [-14, 0])}px)`,
+              fontFamily: 'Gilroy', fontSize: 29,
+            }}
+          >
+            <span style={{ color: '#B4B4BC', textDecoration: 'line-through' }}>{p.bad}</span>
+            <span style={{ color: '#B4B4BC' }}>→</span>
+            <span style={{ color: MAIN, fontWeight: 600 }}>{p.good}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 /* ───────────────────────── плашки ───────────────────────── */
 
 const Plate: React.FC<{
-  text: string; hero: number; a: number; b: number; frame: number; fps: number; small?: boolean;
-}> = ({ text, hero, a, b, frame, fps, small }) => {
+  text: string; hero: number; a: number; b: number; frame: number; fps: number;
+  small?: boolean; hl?: string | null;
+}> = ({ text, hero, a, b, frame, fps, small, hl }) => {
   if (frame < a - 1 || frame > b) return null;
   const inS = spring({ frame: frame - a, fps, config: { damping: 14, mass: 0.55, stiffness: 190 } });
   const outK = interpolate(frame, [b - 6, b], [1, 0], {
@@ -161,7 +197,24 @@ const Plate: React.FC<{
           maxWidth: 780, overflow: 'hidden',
         }}
       >
-        {text}
+        {hl
+          ? text.split(' ').map((w, i, arr) => {
+              const bare = w.replace(/,$/, '');
+              const isHl = bare === hl;
+              return (
+                <React.Fragment key={i}>
+                  {isHl ? (
+                    <>
+                      {bare.slice(0, -1)}
+                      <span style={{ color: ACCENT, fontWeight: 600 }}>{bare.slice(-1)}</span>
+                      {w.endsWith(',') ? ',' : ''}
+                    </>
+                  ) : w}
+                  {i < arr.length - 1 ? ' ' : ''}
+                </React.Fragment>
+              );
+            })
+          : text}
       </span>
     </div>
   );
@@ -170,11 +223,12 @@ const Plate: React.FC<{
 /* ───────────────────────── тестова картка ───────────────────────── */
 
 const Card: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
-  const [s0] = T.test.show[0];
+  if (!(T as any).test) return null;
+  const [s0] = (T as any).test.show[0];
   const a = Math.round(s0 * fps);
   if (frame < a - 1) return null;
   const k = spring({ frame: frame - a, fps, config: { damping: 15, mass: 0.6, stiffness: 160 } });
-  const reveal = Math.round(T.test.reveal * fps);
+  const reveal = Math.round((T as any).test.reveal * fps);
   const t = frame / fps;
   const active = T.words.find((w) => t >= w.a && t < w.b);
   const done = frame >= reveal;
@@ -191,13 +245,13 @@ const Card: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
       <div
         style={{ fontFamily: 'Gilroy', fontSize: 27, lineHeight: '36px', color: INK }}
         dangerouslySetInnerHTML={{
-          __html: T.test.q.replace(/<b>/g, `<b style="background:${YELLOW};border-radius:6px;padding:1px 5px">`),
+          __html: (T as any).test.q.replace(/<b>/g, `<b style="background:${YELLOW};border-radius:6px;padding:1px 5px">`),
         }}
       />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 }}>
-        {T.test.opts.map((o, i) => {
+        {(T as any).test.opts.map((o, i) => {
           const act = active && active.opt === i && !done;
-          const right = i === T.test.correct;
+          const right = i === (T as any).test.correct;
           let bg = '#F2F2F4', fg = INK, op = 1;
           if (act) { bg = PURPLE; fg = '#fff'; }
           if (done) { if (right) { bg = GREEN; fg = '#fff'; } else { op = 0.38; } }
@@ -238,7 +292,7 @@ export const Main: React.FC = () => {
   const { fps, durationInFrames } = useVideoConfig();
   const t = frame / fps;
   const n = Math.min(frame + 1, durationInFrames);
-  const reveal = Math.round(T.test.reveal * fps);
+  const reveal = (T as any).test ? Math.round((T as any).test.reveal * fps) : -999;
   const glow = frame >= reveal && frame < reveal + 23
     ? interpolate(frame, [reveal, reveal + 5, reveal + 23], [0, 1, 0], { extrapolateRight: 'clamp' })
     : 0;
@@ -264,10 +318,11 @@ export const Main: React.FC = () => {
         <Plate
           key={`s${i}`} text={s.x} hero={s.h}
           a={Math.round(s.t * fps)} b={Math.round(s.e * fps)}
-          frame={frame} fps={fps}
+          frame={frame} fps={fps} hl={(s as any).hl}
         />
       ))}
 
+      <RuleCard frame={frame} fps={fps} />
       <Card frame={frame} fps={fps} />
     </AbsoluteFill>
   );
