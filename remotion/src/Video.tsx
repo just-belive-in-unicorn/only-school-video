@@ -359,6 +359,36 @@ const CtaCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   );
 };
 
+/** Перехід glare: діагональний світловий відблиск, що пробігає кадром.
+ *  Ставимо на стик «заголовок → пояснення» і на кожну сильну зміну
+ *  візуальних елементів. */
+const Glare: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
+  const list: number[] = (T as any).transitions ?? [];
+  const dur = Math.round(((T as any).glare_dur ?? 0.30) * fps);
+  const hit = list.map((t) => Math.round(t * fps)).find((f) => frame >= f - dur / 2 && frame <= f + dur / 2);
+  if (hit === undefined) return null;
+  const p = (frame - (hit - dur / 2)) / dur;              // 0…1
+  const x = interpolate(p, [0, 1], [-70, 170]);            // пробіг смуги, %
+  const soft = Math.sin(Math.PI * p);                      // пік посередині
+  return (
+    <AbsoluteFill style={{ pointerEvents: 'none' }}>
+      <AbsoluteFill
+        style={{
+          background: `linear-gradient(104deg,
+            rgba(255,255,255,0) ${x - 26}%,
+            rgba(255,255,255,.26) ${x - 9}%,
+            rgba(255,255,255,.80) ${x}%,
+            rgba(255,255,255,.26) ${x + 9}%,
+            rgba(255,255,255,0) ${x + 26}%)`,
+          mixBlendMode: 'screen',
+          opacity: soft,
+        }}
+      />
+      <AbsoluteFill style={{ background: '#fff', opacity: soft * 0.07 }} />
+    </AbsoluteFill>
+  );
+};
+
 export const Main: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -395,6 +425,7 @@ export const Main: React.FC = () => {
       ))}
 
       <RuleCard frame={frame} fps={fps} />
+      <Glare frame={frame} fps={fps} />
       <CtaCard frame={frame} fps={fps} />
     </AbsoluteFill>
   );
