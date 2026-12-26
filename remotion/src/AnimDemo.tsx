@@ -40,15 +40,17 @@ export const AnimDemo: React.FC = () => {
               </div>
             );
           }
+          const units = P.unit === 'word' ? line.split(' ') : line.split('');
           return (
             <div key={li} style={{ height: 112, display: 'flex', justifyContent: 'center', alignItems: 'flex-end' }}>
-              {line.split('').map((ch, ci) => {
+              {units.map((ch, ci) => {
                 const p = Math.min(Math.max((local - n++ * P.stagger) / P.dur, 0), 1);
                 return (
                   <span key={ci} style={{
                     display: 'inline-block', fontFamily: 'Druk', fontSize: 112, lineHeight: '101px',
                     letterSpacing: '-0.05em', color: '#fff', textShadow: '0 4px 24px rgba(0,0,0,.45)',
-                    whiteSpace: 'pre', ...P.style(p, ci, fps),
+                    whiteSpace: 'pre', marginRight: P.unit === 'word' ? 24 : 0,
+                    ...P.style(p, ci, fps),
                   }}>{ch}</span>
                 );
               })}
