@@ -55,23 +55,29 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   const out = interpolate(frame, [b - 7, b], [1, 0], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.cubic),
   });
+  const arrows = (T as any).arrows;
+  const topY = (T as any).title.top ?? 900;
 
   return (
     <>
       <AbsoluteFill
         style={{
-          background: 'linear-gradient(to top, rgba(0,0,0,.38) 0%, rgba(0,0,0,.33) 46%, rgba(0,0,0,.26) 56%, rgba(0,0,0,0) 70%)',
+          background: 'linear-gradient(to top, rgba(0,0,0,.30) 0%, rgba(0,0,0,.26) 46%, rgba(0,0,0,.20) 58%, rgba(0,0,0,0) 72%)',
           opacity: Math.min(inK, out),
         }}
       />
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 1008, textAlign: 'center', opacity: out }}>
+      {arrows ? (
+        <ArrowsToProps frame={frame} fps={fps} topY={topY} out={out} data={arrows} />
+      ) : null}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: topY, textAlign: 'center', opacity: out }}>
         {lines.map((line, li) => {
-          // Анімуємо РЯДОК цілком, не окремі літери. Коли кожна літера має
-          // власний таймінг, сусідні приземляються з різницею в частки
-          // кадру і рядок мерехтить.
+          // Підйом БЕЗ перельоту: з back.out рядок на перельоті виїжджає
+          // вище за маску і верх літер обрізається — саме це читалось як
+          // «рядок то зникає, то з'являється».
           const d = a + li * 4;
           const p = Math.min(Math.max((frame - d) / 11, 0), 1);
-          const rise = (1 - backOut(p)) * 108;
+          const e = 1 - Math.pow(1 - p, 3);
+          const rise = (1 - e) * 108;
           return (
             <div key={li} style={{ height: 108, overflow: 'hidden', position: 'relative' }}>
               <div
@@ -94,7 +100,7 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
                             fontFamily: 'Druk', fontSize: 112, lineHeight: '101px',
                             letterSpacing: '-0.05em',
                             color: ci === accAt ? ACCENT : '#fff',
-                            textShadow: '0 2px 10px rgba(0,0,0,.92), 0 6px 30px rgba(0,0,0,.62)',
+                            textShadow: '0 2px 14px rgba(0,0,0,.42)',
                           }}
                         >
                           {ch}
@@ -112,8 +118,51 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   );
 };
 
-/** Картка-опора: правило і пари «неправильно → правильно».
- *  Для розмовного формату — анімаційний супровід, що тримає зміст у кадрі. */
+/** Дві тонкі стрілки від заголовка до бананів, про які говорить викладачка.
+ *  Положення бананів заздалегідь протрековане покадрово. */
+const ArrowsToProps: React.FC<{
+  frame: number; fps: number; topY: number; out: number; data: any;
+}> = ({ frame, fps, topY, out, data }) => {
+  const start = Math.round(data.from * fps);
+  if (frame < start) return null;
+  const pt = data.track[Math.min(frame, data.track.length - 1)];
+  if (!pt || !pt[0] || !pt[1]) return null;
+
+  const ends = [
+    { x0: 372, y0: topY + 10, x1: pt[0][0], y1: pt[0][1] },
+    { x0: 708, y0: topY + 10, x1: pt[1][0], y1: pt[1][1] },
+  ];
+  return (
+    <svg width={1080} height={1920} style={{ position: 'absolute', left: 0, top: 0 }}>
+      <defs>
+        <filter id="ash" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="2" stdDeviation="5" floodColor="rgba(0,0,0,.45)" />
+        </filter>
+      </defs>
+      {ends.map((e, i) => {
+        const k = spring({ frame: frame - start - i * 4, fps, config: { damping: 18, mass: 0.6, stiffness: 150 } });
+        const mx = (e.x0 + e.x1) / 2 + (i === 0 ? -70 : 70);
+        const my = (e.y0 + e.y1) / 2;
+        const d = `M ${e.x0} ${e.y0} Q ${mx} ${my} ${e.x1} ${e.y1 + 46}`;
+        const len = Math.hypot(e.x1 - e.x0, e.y1 - e.y0) * 1.35;
+        const ang = Math.atan2(e.y1 + 46 - my, e.x1 - mx) * 180 / Math.PI;
+        return (
+          <g key={i} opacity={out * Math.min(1, k * 1.5)} filter="url(#ash)">
+            <path d={d} stroke="#fff" strokeWidth={4} fill="none" strokeLinecap="round"
+                  strokeDasharray={len} strokeDashoffset={len * (1 - k)} />
+            {k > 0.92 ? (
+              <polygon points="0,-9 20,0 0,9" fill="#fff"
+                       transform={`translate(${e.x1} ${e.y1 + 46}) rotate(${ang})`} />
+            ) : null}
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+/** Правило — InfoCard за §3 дизайн-системи; приклади — чипи за §2:
+ *  контурний чип із хрестиком (неправильно) і білий із бейджем-галочкою. */
 const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   const card = (T as any).card;
   if (!card) return null;
@@ -124,50 +173,79 @@ const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
     spring({ frame: frame - a, fps, config: { damping: 16, mass: 0.6, stiffness: 150 } }),
     interpolate(frame, [end - 7, end], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
   );
-  const t = frame / fps;
   return (
-    <div
-      style={{
-        position: 'absolute', left: 180, width: 720, top: card.top ?? 880,
-        transform: `translateY(${interpolate(k, [0, 1], [26, 0])}px) scale(${interpolate(k, [0, 1], [0.96, 1])})`,
-        opacity: k,
-        background: '#fff', borderRadius: 28, padding: '24px 28px',
-        boxShadow: '0 14px 44px rgba(0,0,0,.28)',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-        <span style={{ fontFamily: 'Druk', fontSize: 46, lineHeight: '46px', color: MAIN,
-                       letterSpacing: '-0.03em' }}>
-          {card.head}
-        </span>
-        <span style={{ fontFamily: 'Gilroy', fontSize: 30, lineHeight: '38px', color: INK }}>
-          {card.rule}
-        </span>
-      </div>
-      {(card.pairs ?? []).map((p: any, i: number) => {
-        const pa = Math.round(p.a * fps);
-        if (frame < pa) return null;
-        const pk = spring({ frame: frame - pa, fps, config: { damping: 15, mass: 0.55, stiffness: 170 } });
-        return (
-          <div
-            key={i}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 12, marginTop: 14,
-              opacity: pk, transform: `translateX(${interpolate(pk, [0, 1], [-14, 0])}px)`,
-              fontFamily: 'Gilroy', fontSize: 29,
-            }}
-          >
-            <span style={{ color: '#B4B4BC', textDecoration: 'line-through' }}>{p.bad}</span>
-            <span style={{ color: '#B4B4BC' }}>→</span>
-            <span style={{ color: MAIN, fontWeight: 600 }}>{p.good}</span>
+    <>
+      {/* InfoCard: бейдж-іконка + назва secondary + зміст */}
+      <div
+        style={{
+          position: 'absolute', left: 180, width: 720, top: card.top ?? 812,
+          transform: `translateY(${interpolate(k, [0, 1], [24, 0])}px)`, opacity: k,
+          background: '#fff', borderRadius: 40, padding: 48,
+          boxShadow: '0 14px 44px rgba(0,0,0,.18)',
+          display: 'flex', gap: 24, alignItems: 'flex-start',
+        }}
+      >
+        <div style={{ width: 60, height: 60, borderRadius: 30, background: ACCENT, flexShrink: 0,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3v18M3 12h18" stroke={MAIN} strokeWidth="2.5" strokeLinecap="round" />
+          </svg>
+        </div>
+        <div>
+          <div style={{ fontFamily: 'Gilroy', fontSize: 28, lineHeight: '34px', color: '#8A8A94' }}>
+            {card.label}
           </div>
-        );
-      })}
-    </div>
+          <div style={{ fontFamily: 'Gilroy', fontSize: 40, lineHeight: '50px', color: INK, marginTop: 6 }}>
+            <span style={{ fontFamily: 'Druk', color: MAIN, letterSpacing: '-0.03em' }}>{card.head}</span>
+            {' '}<span dangerouslySetInnerHTML={{ __html: card.rule }} />
+          </div>
+        </div>
+      </div>
+
+      {/* Чипи-приклади: кожна пара — окрема плашка */}
+      <div style={{ position: 'absolute', left: 180, width: 720, top: (card.chipsTop ?? 1046) }}>
+        {(card.pairs ?? []).map((p: any, i: number) => {
+          const pa = Math.round(p.a * fps);
+          if (frame < pa) return null;
+          const pk = Math.min(
+            spring({ frame: frame - pa, fps, config: { damping: 15, mass: 0.55, stiffness: 175 } }),
+            k,
+          );
+          return (
+            <div key={i} style={{ display: 'flex', gap: 12, marginBottom: 12, opacity: pk,
+                                  transform: `translateX(${interpolate(pk, [0, 1], [-16, 0])}px)` }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 10, height: 60,
+                             padding: '0 24px', borderRadius: 30,
+                             background: 'rgba(255,255,255,.62)',
+                             border: '2px solid rgba(26,26,28,.30)',
+                             fontFamily: 'Gilroy', fontSize: 30, color: 'rgba(26,26,28,.62)' }}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                  <path d="M6 6l12 12M18 6L6 18" stroke="rgba(26,26,28,.62)" strokeWidth="2.5" strokeLinecap="round" />
+                </svg>
+                {p.bad}
+              </span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 10, height: 60,
+                             padding: '0 24px 0 12px', borderRadius: 30, background: '#fff',
+                             fontFamily: 'Gilroy', fontSize: 30, color: INK,
+                             boxShadow: '0 8px 24px rgba(0,0,0,.18)' }}>
+                <span style={{ width: 44, height: 44, borderRadius: 22, background: ACCENT,
+                               display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path d="M5 13l4 4 10-10" stroke={MAIN} strokeWidth="2.5"
+                          strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+                {p.good}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </>
   );
 };
 
-/* ───────────────────────── плашки ───────────────────────── */
+/* ───────────────────────── плашки субтитрів ───────────────────────── */
 
 const Plate: React.FC<{
   text: string; hero: number; a: number; b: number; frame: number; fps: number;
@@ -179,7 +257,7 @@ const Plate: React.FC<{
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.cubic),
   });
   const k = Math.min(inS, outK);
-  const bg = hero === 1 ? PURPLE : YELLOW;
+  const bg = hero === 1 ? MAIN : ACCENT;
   const fg = hero === 1 ? '#fff' : INK;
   return (
     <div
@@ -193,17 +271,15 @@ const Plate: React.FC<{
           fontFamily: 'Gilroy', fontSize: small ? 32 : 38, lineHeight: small ? '56px' : '64px',
           background: bg, color: fg, padding: small ? '0 22px' : '0 28px', borderRadius: 24,
           transform: `scale(${interpolate(k, [0, 1], [0.94, 1])})`,
-          whiteSpace: 'nowrap', boxShadow: '0 6px 26px rgba(0,0,0,.22)',
-          maxWidth: 780, overflow: 'hidden',
+          whiteSpace: 'nowrap', boxShadow: '0 6px 26px rgba(0,0,0,.22)', maxWidth: 780,
         }}
       >
         {hl
           ? text.split(' ').map((w, i, arr) => {
               const bare = w.replace(/,$/, '');
-              const isHl = bare === hl;
               return (
                 <React.Fragment key={i}>
-                  {isHl ? (
+                  {bare === hl ? (
                     <>
                       {bare.slice(0, -1)}
                       <span style={{ color: ACCENT, fontWeight: 600 }}>{bare.slice(-1)}</span>
@@ -219,73 +295,6 @@ const Plate: React.FC<{
     </div>
   );
 };
-
-/* ───────────────────────── тестова картка ───────────────────────── */
-
-const Card: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
-  if (!(T as any).test) return null;
-  const [s0] = (T as any).test.show[0];
-  const a = Math.round(s0 * fps);
-  if (frame < a - 1) return null;
-  const k = spring({ frame: frame - a, fps, config: { damping: 15, mass: 0.6, stiffness: 160 } });
-  const reveal = Math.round((T as any).test.reveal * fps);
-  const t = frame / fps;
-  const active = T.words.find((w) => t >= w.a && t < w.b);
-  const done = frame >= reveal;
-  return (
-    <div
-      style={{
-        position: 'absolute', left: 180, width: 720, top: 1212,
-        transform: `translateY(${interpolate(k, [0, 1], [38, 0])}px) scale(${interpolate(k, [0, 1], [0.95, 1])})`,
-        opacity: k,
-        background: '#fff', borderRadius: 28, padding: '22px 24px',
-        boxShadow: '0 12px 40px rgba(0,0,0,.26)',
-      }}
-    >
-      <div
-        style={{ fontFamily: 'Gilroy', fontSize: 27, lineHeight: '36px', color: INK }}
-        dangerouslySetInnerHTML={{
-          __html: (T as any).test.q.replace(/<b>/g, `<b style="background:${YELLOW};border-radius:6px;padding:1px 5px">`),
-        }}
-      />
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 }}>
-        {(T as any).test.opts.map((o, i) => {
-          const act = active && active.opt === i && !done;
-          const right = i === (T as any).test.correct;
-          let bg = '#F2F2F4', fg = INK, op = 1;
-          if (act) { bg = PURPLE; fg = '#fff'; }
-          if (done) { if (right) { bg = GREEN; fg = '#fff'; } else { op = 0.38; } }
-          const pop = done && right
-            ? interpolate(spring({ frame: frame - reveal, fps, config: { damping: 9, mass: 0.5, stiffness: 210 } }), [0, 0.6, 1], [1, 1.03, 1])
-            : act ? 1.03 : 1;
-          return (
-            <div
-              key={i}
-              style={{
-                background: bg, color: fg, opacity: op, borderRadius: 14, padding: '10px 14px',
-                fontFamily: 'Gilroy', fontSize: 22, display: 'flex', alignItems: 'center', gap: 8,
-                transform: `scale(${pop})`,
-              }}
-            >
-              <span
-                style={{
-                  width: 22, height: 22, borderRadius: 11, flexShrink: 0, fontSize: 14,
-                  background: act || (done && right) ? 'rgba(255,255,255,.28)' : '#DCDCE2',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}
-              >
-                {'АБВГ'[i]}
-              </span>
-              {o}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-};
-
-/* ───────────────────────── композиція ───────────────────────── */
 
 /** Заключна картка: конспект у каналі викладачки. Оформлення наше —
  *  чужі логотипи й фірмовий стиль месенджера не відтворюємо. */
@@ -367,7 +376,6 @@ export const Main: React.FC = () => {
 
       <RuleCard frame={frame} fps={fps} />
       <CtaCard frame={frame} fps={fps} />
-      <Card frame={frame} fps={fps} />
     </AbsoluteFill>
   );
 };
