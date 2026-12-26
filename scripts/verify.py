@@ -65,6 +65,7 @@ def transcribe(path):
 
 
 def main(video, timeline_path, expect=None):
+    import os
     T = json.load(open(timeline_path))
     fails, oks = [], []
 
@@ -86,7 +87,11 @@ def main(video, timeline_path, expect=None):
     joins = [v[0] for v in T["bounds"].values()] + [v[1] for v in T["bounds"].values()]
     def at_join(t, d):
         return any(abs(t - j) < 0.25 or abs(t + d - j) < 0.25 for j in joins)
-    p = [x for x in pauses(video)
+    # Паузи міряємо по ГОЛОСУ, а не по фінальному міксу: музика не падає
+    # до тиші між фразами, зате провалюється між акордами — і детектор
+    # починає рахувати ці провали за паузи мовлення.
+    voice_src = "voice.wav" if os.path.exists("voice.wav") else video
+    p = [x for x in pauses(voice_src)
          if x[1] > (0.30 if at_join(*x) else LIMITS["пауза"])]
     (fails if p else oks).append(f"паузи: {p if p else 'немає'}")
 
@@ -167,7 +172,6 @@ def main(video, timeline_path, expect=None):
     # Пропуски елементів: Chromium при паралельному рендері губить шари на
     # окремих кадрах — елемент зникає на 1-2 кадри. Рендеримо в один потік
     # і перевіряємо кожен кадр оверлея проти чистого кадру.
-    import os
     if os.path.isdir("main") and os.path.exists("overlay.mp4"):
         import cv2
         cap = cv2.VideoCapture("overlay.mp4")
