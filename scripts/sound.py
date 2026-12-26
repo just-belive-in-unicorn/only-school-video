@@ -170,7 +170,7 @@ def resolve_music(music, T):
     fmt = T.get("format") or T.get("формат")
     path, track, mood = M.pick(fmt or "")
     if path:
-        return str(path), f"{mood}: {track['виконавець']} — {track['назва']}"
+        return str(path), f"{mood}: {track['виконавець']} — {track['назва']} · файл {Path(path).name}"
     if mood:
         return None, f"настрій «{mood}», але файлів немає — роблю без музики"
     return None, "формат не вказано — роблю без музики"
