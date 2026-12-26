@@ -71,45 +71,43 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
       ) : null}
       <div style={{ position: 'absolute', left: 0, right: 0, top: topY, textAlign: 'center', opacity: out }}>
         {lines.map((line, li) => {
-          // Підйом БЕЗ перельоту: з back.out рядок на перельоті виїжджає
-          // вище за маску і верх літер обрізається — саме це читалось як
-          // «рядок то зникає, то з'являється».
-          const d = a + li * 4;
-          const p = Math.min(Math.max((frame - d) / 11, 0), 1);
+          // Маску прибрано. Будь-яке обрізання краєм маски при субпіксельному
+          // зсуві давало зникнення окремих літер і рядків. Тепер рух і
+          // прозорість — без жодного overflow: hidden.
+          const d = a + li * 3;
+          const p = Math.min(Math.max((frame - d) / 12, 0), 1);
           const e = 1 - Math.pow(1 - p, 3);
-          const rise = (1 - e) * 108;
           return (
-            <div key={li} style={{ height: 108, overflow: 'hidden', position: 'relative' }}>
-              <div
-                style={{
-                  position: 'absolute', inset: 0, display: 'flex',
-                  justifyContent: 'center', alignItems: 'flex-end',
-                  transform: `translate3d(0, ${rise}px, 0)`,
-                }}
-              >
-                {line.split(' ').map((word, wi) => {
-                  const plain = word.replace(/\*/g, '');
-                  const accAt = /\*/.test(word) ? plain.length - (plain.endsWith('?') ? 2 : 1) : -1;
-                  return (
-                    <span key={wi} style={{ display: 'inline-block', marginRight: 24, whiteSpace: 'nowrap' }}>
-                      {plain.split('').map((ch, ci) => (
-                        <span
-                          key={ci}
-                          style={{
-                            display: 'inline-block',
-                            fontFamily: 'Druk', fontSize: 112, lineHeight: '101px',
-                            letterSpacing: '-0.05em',
-                            color: ci === accAt ? ACCENT : '#fff',
-                            textShadow: '0 2px 14px rgba(0,0,0,.42)',
-                          }}
-                        >
-                          {ch}
-                        </span>
-                      ))}
-                    </span>
-                  );
-                })}
-              </div>
+            <div
+              key={li}
+              style={{
+                height: 112, display: 'flex', justifyContent: 'center', alignItems: 'flex-end',
+                transform: `translate3d(0, ${(1 - e) * 44}px, 0)`,
+                opacity: e,
+              }}
+            >
+              {line.split(' ').map((word, wi) => {
+                const plain = word.replace(/\*/g, '');
+                const accAt = /\*/.test(word) ? plain.length - (plain.endsWith('?') ? 2 : 1) : -1;
+                return (
+                  <span key={wi} style={{ display: 'inline-block', marginRight: 24, whiteSpace: 'nowrap' }}>
+                    {plain.split('').map((ch, ci) => (
+                      <span
+                        key={ci}
+                        style={{
+                          display: 'inline-block',
+                          fontFamily: 'Druk', fontSize: 112, lineHeight: '101px',
+                          letterSpacing: '-0.05em',
+                          color: ci === accAt ? ACCENT : '#fff',
+                          textShadow: '0 2px 14px rgba(0,0,0,.42)',
+                        }}
+                      >
+                        {ch}
+                      </span>
+                    ))}
+                  </span>
+                );
+              })}
             </div>
           );
         })}
@@ -148,10 +146,10 @@ const ArrowsToProps: React.FC<{
         const ang = Math.atan2(e.y1 + 46 - my, e.x1 - mx) * 180 / Math.PI;
         return (
           <g key={i} opacity={out * Math.min(1, k * 1.5)} filter="url(#ash)">
-            <path d={d} stroke="#fff" strokeWidth={4} fill="none" strokeLinecap="round"
+            <path d={d} stroke="rgba(255,255,255,.5)" strokeWidth={2.5} fill="none" strokeLinecap="round"
                   strokeDasharray={len} strokeDashoffset={len * (1 - k)} />
             {k > 0.92 ? (
-              <polygon points="0,-9 20,0 0,9" fill="#fff"
+              <polygon points="0,-8 18,0 0,8" fill="rgba(255,255,255,.5)"
                        transform={`translate(${e.x1} ${e.y1 + 46}) rotate(${ang})`} />
             ) : null}
           </g>
@@ -161,8 +159,10 @@ const ArrowsToProps: React.FC<{
   );
 };
 
-/** Правило — InfoCard за §3 дизайн-системи; приклади — чипи за §2:
- *  контурний чип із хрестиком (неправильно) і білий із бейджем-галочкою. */
+/** Правило — рубрика «ТИПОВА ПОМИЛКА», варіант «ярлик + картка»
+ *  (розділ «Рубрики» дизайн-системи). Приклади — окремими плашками під нею.
+ *  Група притиснута низом до рядка субтитрів: інакше анімація зверху, текст
+ *  знизу — і погляд розривається. */
 const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   const card = (T as any).card;
   if (!card) return null;
@@ -173,75 +173,85 @@ const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
     spring({ frame: frame - a, fps, config: { damping: 16, mass: 0.6, stiffness: 150 } }),
     interpolate(frame, [end - 7, end], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
   );
+  const shown = (card.pairs ?? []).filter((p: any) => frame >= Math.round(p.a * fps));
+
   return (
-    <>
-      {/* InfoCard: бейдж-іконка + назва secondary + зміст */}
+    <div
+      style={{
+        position: 'absolute', left: 180, width: 720,
+        bottom: 1920 - (SUB_TOP - 36),
+        display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 12,
+        opacity: k, transform: `translateY(${interpolate(k, [0, 1], [20, 0])}px)`,
+      }}
+    >
+      {/* картка з обводкою 3px і ярликом на лівому верхньому куті */}
       <div
         style={{
-          position: 'absolute', left: 180, width: 720, top: card.top ?? 812,
-          transform: `translateY(${interpolate(k, [0, 1], [24, 0])}px)`, opacity: k,
-          background: '#fff', borderRadius: 40, padding: 48,
-          boxShadow: '0 14px 44px rgba(0,0,0,.18)',
-          display: 'flex', gap: 24, alignItems: 'flex-start',
+          position: 'relative', background: '#fff', border: `3px solid ${ACCENT}`,
+          borderRadius: 24, padding: '40px 32px 28px',
+          boxShadow: '0 14px 44px rgba(0,0,0,.16)',
         }}
       >
-        <div style={{ width: 60, height: 60, borderRadius: 30, background: ACCENT, flexShrink: 0,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-            <path d="M12 3v18M3 12h18" stroke={MAIN} strokeWidth="2.5" strokeLinecap="round" />
-          </svg>
+        <div
+          style={{
+            position: 'absolute', left: -3, top: -22, height: 52,
+            display: 'flex', alignItems: 'center', gap: 10,
+            background: MAIN, borderRadius: 12, padding: '0 16px 0 8px',
+          }}
+        >
+          <span style={{ width: 36, height: 36, borderRadius: 8, background: '#fff',
+                         display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M12 4l9 16H3l9-16z" stroke={MAIN} strokeWidth="2.2" strokeLinejoin="round" />
+              <path d="M12 10v4M12 17h.01" stroke={MAIN} strokeWidth="2.2" strokeLinecap="round" />
+            </svg>
+          </span>
+          <span style={{ fontFamily: 'Gilroy', fontSize: 24, color: '#fff', letterSpacing: '0.02em' }}>
+            ТИПОВА ПОМИЛКА
+          </span>
         </div>
-        <div>
-          <div style={{ fontFamily: 'Gilroy', fontSize: 28, lineHeight: '34px', color: '#8A8A94' }}>
-            {card.label}
-          </div>
-          <div style={{ fontFamily: 'Gilroy', fontSize: 40, lineHeight: '50px', color: INK, marginTop: 6 }}>
-            <span style={{ fontFamily: 'Druk', color: MAIN, letterSpacing: '-0.03em' }}>{card.head}</span>
-            {' '}<span dangerouslySetInnerHTML={{ __html: card.rule }} />
-          </div>
+
+        {/* формула — окремою смугою кольору main із текстом paper */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left' }}>
+          <span style={{ background: MAIN, color: '#fff', borderRadius: 12,
+                         padding: '6px 16px', fontFamily: 'Druk', fontSize: 40,
+                         letterSpacing: '-0.03em', whiteSpace: 'nowrap' }}>
+            {card.head}
+          </span>
+          <span style={{ fontFamily: 'Gilroy', fontSize: 34, lineHeight: '42px', color: INK }}>
+            {card.rule}
+          </span>
         </div>
       </div>
 
-      {/* Чипи-приклади: кожна пара — окрема плашка */}
-      <div style={{ position: 'absolute', left: 180, width: 720, top: (card.chipsTop ?? 1046) }}>
-        {(card.pairs ?? []).map((p: any, i: number) => {
-          const pa = Math.round(p.a * fps);
-          if (frame < pa) return null;
-          const pk = Math.min(
-            spring({ frame: frame - pa, fps, config: { damping: 15, mass: 0.55, stiffness: 175 } }),
-            k,
-          );
-          return (
-            <div key={i} style={{ display: 'flex', gap: 12, marginBottom: 12, opacity: pk,
-                                  transform: `translateX(${interpolate(pk, [0, 1], [-16, 0])}px)` }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 10, height: 60,
-                             padding: '0 24px', borderRadius: 30,
-                             background: 'rgba(255,255,255,.62)',
-                             border: '2px solid rgba(26,26,28,.30)',
-                             fontFamily: 'Gilroy', fontSize: 30, color: 'rgba(26,26,28,.62)' }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                  <path d="M6 6l12 12M18 6L6 18" stroke="rgba(26,26,28,.62)" strokeWidth="2.5" strokeLinecap="round" />
-                </svg>
-                {p.bad}
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 10, height: 60,
-                             padding: '0 24px 0 12px', borderRadius: 30, background: '#fff',
-                             fontFamily: 'Gilroy', fontSize: 30, color: INK,
-                             boxShadow: '0 8px 24px rgba(0,0,0,.18)' }}>
-                <span style={{ width: 44, height: 44, borderRadius: 22, background: ACCENT,
-                               display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                    <path d="M5 13l4 4 10-10" stroke={MAIN} strokeWidth="2.5"
-                          strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </span>
-                {p.good}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </>
+      {/* приклади — окремі плашки; правильне закінчення кольором і підкресленням */}
+      {shown.map((p: any, i: number) => {
+        const pk = Math.min(
+          spring({ frame: frame - Math.round(p.a * fps), fps,
+                   config: { damping: 15, mass: 0.55, stiffness: 175 } }),
+          k,
+        );
+        return (
+          <div
+            key={i}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 12, alignSelf: 'flex-start',
+              background: '#fff', borderRadius: 30, height: 60, padding: '0 24px',
+              boxShadow: '0 8px 24px rgba(0,0,0,.16)',
+              opacity: pk, transform: `translateX(${interpolate(pk, [0, 1], [-16, 0])}px)`,
+              fontFamily: 'Gilroy', fontSize: 30, color: INK, whiteSpace: 'nowrap',
+            }}
+          >
+            <span style={{ color: 'rgba(26,26,28,.42)', textDecoration: 'line-through' }}>{p.bad}</span>
+            <span style={{ color: 'rgba(26,26,28,.42)' }}>→</span>
+            <span>
+              {p.good.slice(0, -1)}
+              <span style={{ color: MAIN, borderBottom: `3px solid ${MAIN}` }}>{p.good.slice(-1)}</span>
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 };
 
