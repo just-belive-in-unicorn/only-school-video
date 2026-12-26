@@ -162,10 +162,11 @@ const ArrowsToProps: React.FC<{
   );
 };
 
-/** Правило — рубрика «ТИПОВА ПОМИЛКА», варіант «ярлик + картка»
- *  (розділ «Рубрики» дизайн-системи). Приклади — окремими плашками під нею.
- *  Група притиснута низом до рядка субтитрів: інакше анімація зверху, текст
- *  знизу — і погляд розривається. */
+/** Рубрика «ТИПОВА ПОМИЛКА», варіант «ярлик + картка» — за еталоном
+ *  assets/Rubrics/rubric-typical-mistake.png:
+ *  ярлик сидить на лівому верхньому куті й перекриває рамку, значок —
+ *  жовтий трикутник у білому квадраті, формула — окремою смугою на всю
+ *  ширину вмісту, текст правила над нею, вирівнювання вліво. */
 const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   const card = (T as any).card;
   if (!card) return null;
@@ -187,48 +188,54 @@ const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
         opacity: k, transform: `translateY(${interpolate(k, [0, 1], [20, 0])}px)`,
       }}
     >
-      {/* картка з обводкою 3px і ярликом на лівому верхньому куті */}
-      <div
-        style={{
-          position: 'relative', background: '#fff', border: `3px solid ${ACCENT}`,
-          borderRadius: RADIUS_S, padding: '44px 36px 32px',
-          boxShadow: SHADOW_CARD,
-        }}
-      >
+      <div style={{ paddingTop: 28 }}>
+        {/* ярлик */}
         <div
           style={{
-            position: 'absolute', left: -3, top: -22, height: 52,
-            display: 'flex', alignItems: 'center', gap: 10,
-            background: ACCENT, borderRadius: RADIUS_S, padding: '0 16px 0 8px',
+            position: 'relative', zIndex: 2, marginLeft: 0,
+            display: 'inline-flex', alignItems: 'center', gap: 12, height: 56,
+            background: ACCENT, borderRadius: RADIUS_S, padding: '0 20px 0 8px',
           }}
         >
-          <span style={{ width: 36, height: 36, borderRadius: RADIUS_S, background: '#fff',
+          <span style={{ width: 40, height: 40, borderRadius: RADIUS_S, background: '#fff',
                          display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M12 4l9 16H3l9-16z" stroke={ON_ACCENT} strokeWidth="2.2" strokeLinejoin="round" />
-              <path d="M12 10v4M12 17h.01" stroke={ON_ACCENT} strokeWidth="2.2" strokeLinecap="round" />
+            <svg width="26" height="26" viewBox="0 0 24 24">
+              <path d="M12 3.2 22 20.4H2L12 3.2z" fill="#FFC400" />
+              <path d="M12 9.2v5.1" stroke="#111" strokeWidth="2.1" strokeLinecap="round" />
+              <circle cx="12" cy="17.3" r="1.25" fill="#111" />
             </svg>
           </span>
-          <span style={{ fontFamily: 'Gilroy', fontSize: 26, color: ON_ACCENT,
-                         letterSpacing: '0.02em', paddingTop: '0.076em' }}>
+          <span style={{ fontFamily: 'Gilroy', fontSize: 28, color: ON_ACCENT,
+                         letterSpacing: '0.01em', paddingTop: '0.076em', whiteSpace: 'nowrap' }}>
             ТИПОВА ПОМИЛКА
           </span>
         </div>
-
-        {/* формула — окремою смугою кольору main із текстом paper */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left' }}>
-          <span style={{ background: MAIN, color: '#fff', borderRadius: 24,
-                         padding: '8px 18px', fontFamily: 'Druk', fontSize: 40,
-                         letterSpacing: '-0.03em', whiteSpace: 'nowrap' }}>
-            {card.head}
-          </span>
-          <span style={{ fontFamily: 'Gilroy', fontSize: 34, lineHeight: '42px', color: INK }}>
+        {/* картка: верхній лівий кут перекритий ярликом */}
+        <div
+          style={{
+            marginTop: -12, background: '#fff', border: `3px solid ${ACCENT}`,
+            borderRadius: RADIUS_S, borderTopLeftRadius: 0,
+            padding: '28px 32px 28px', boxShadow: SHADOW_CARD, textAlign: 'left',
+          }}
+        >
+          <div style={{ fontFamily: 'Gilroy', fontSize: 34, lineHeight: '44px', color: INK }}>
             {card.rule}
-          </span>
+          </div>
+          {card.formula ? (
+            <div
+              style={{
+                marginTop: 20, background: MAIN, color: '#fff', borderRadius: 24,
+                padding: '14px 24px 10px', fontFamily: 'Gilroy', fontSize: 34,
+                lineHeight: '40px', letterSpacing: '-0.01em',
+              }}
+            >
+              {card.formula}
+            </div>
+          ) : null}
         </div>
       </div>
 
-      {/* приклади — окремі плашки; правильне закінчення кольором і підкресленням */}
+      {/* приклади: правильна форма — кольором і підкресленням, як на еталоні */}
       {shown.map((p: any, i: number) => {
         const pk = Math.min(
           spring({ frame: frame - Math.round(p.a * fps), fps,
@@ -326,7 +333,7 @@ const CtaCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   return (
     <div
       style={{
-        position: 'absolute', left: 180, width: 720, top: c.top ?? 880,
+        position: 'absolute', left: 180, width: 720, bottom: 1920 - (SUB_TOP - 36),
         transform: `translateY(${interpolate(k, [0, 1], [26, 0])}px)`,
         opacity: k,
         background: '#fff', borderRadius: 24, padding: '24px 28px',
