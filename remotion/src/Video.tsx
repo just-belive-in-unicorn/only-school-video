@@ -511,37 +511,61 @@ const CtaCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
      справжній скрін обрізаний так, щоб іншого кодового слова в ньому не було.
      Точний скрін тут дозволений саме як соціальний доказ. */
   if (c.code) {
+    /* «Поле з кодовим словом» (дизайн-система §1): Druk-дієслово над полем,
+       темна напівпрозора пілюля з білою обводкою 3px, слово кольором
+       найкращого контрасту з полем (на темному — білим), курсор і кругла
+       кнопка «надіслати» кольору accent. Ширина поля = ширині доказу.
+       Accent лишається тільки на кнопці, тому заклик не змагається з
+       плашками субтитрів, які теж accent. */
     const k = spring({ frame: frame - a, fps, config: { damping: 16, mass: 0.6, stiffness: 160 } });
     const k2 = spring({ frame: frame - a - 9, fps, config: { damping: 15, mass: 0.55, stiffness: 170 } });
+    const k3 = spring({ frame: frame - a - 16, fps, config: { damping: 15, mass: 0.55, stiffness: 170 } });
+    const W = 640;
+    const caret = Math.floor((frame - a) / 15) % 2 === 0 ? 1 : 0.15;
     return (
       <div
         style={{
-          position: 'absolute', left: 120, width: 840, bottom: 1920 - (SUB_TOP - 36),
-          opacity: k, transform: `translateY(${interpolate(k, [0, 1], [28, 0])}px)`,
+          position: 'absolute', left: (1080 - W) / 2, width: W,
+          bottom: 1920 - (SUB_TOP - 36),
+          opacity: k, transform: `translateY(${interpolate(k, [0, 1], [26, 0])}px)`,
         }}
       >
         <Img
           src={staticFile(c.image)}
-          style={{ width: 840, display: 'block', borderRadius: 24, boxShadow: SHADOW_CARD }}
+          style={{ width: W, display: 'block', borderRadius: RADIUS_S, boxShadow: SHADOW_CARD }}
         />
         <div
           style={{
-            marginTop: 28, opacity: k2,
-            transform: `translateY(${interpolate(k2, [0, 1], [12, 0])}px)`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18,
-            fontFamily: 'Gilroy', fontSize: 40, color: '#fff',
+            marginTop: 16, textAlign: 'center', opacity: k2,
+            transform: `translateY(${interpolate(k2, [0, 1], [10, 0])}px)`,
+            fontFamily: 'Druk', fontSize: 54, lineHeight: '56px',
+            letterSpacing: '-0.05em', color: '#fff',
             textShadow: '0 4px 24px rgba(0,0,0,0.45)',
           }}
         >
-          <span>{c.lead}</span>
-          <span
-            style={{
-              background: c.color ?? ACCENT, color: '#fff', borderRadius: 999,
-              padding: '0.076em 36px 0', height: 72, display: 'flex', alignItems: 'center',
-              fontSize: 44, fontWeight: 700, letterSpacing: '-0.01em',
-            }}
-          >
+          {c.lead}
+        </div>
+        <div
+          style={{
+            marginTop: 12, height: 100, opacity: k3,
+            transform: `translateY(${interpolate(k3, [0, 1], [10, 0])}px)`,
+            background: 'rgba(0,0,0,0.72)', border: '3px solid #fff', borderRadius: 999,
+            display: 'flex', alignItems: 'center', padding: '0 14px 0 36px', gap: 10,
+            boxShadow: '0 14px 34px rgba(10,4,4,0.45)',
+          }}
+        >
+          <span style={{ fontFamily: 'Gilroy', fontSize: 44, color: '#fff',
+                         letterSpacing: '-0.01em', paddingTop: '0.076em' }}>
             {c.code}
+          </span>
+          <span style={{ width: 3, height: 44, background: '#fff', opacity: caret, borderRadius: 2 }} />
+          <span style={{ flex: 1 }} />
+          <span style={{ width: 72, height: 72, borderRadius: 999, background: ACCENT, flexShrink: 0,
+                         display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={ON_ACCENT}
+                 strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 12h15M13 6l6 6-6 6" />
+            </svg>
           </span>
         </div>
       </div>

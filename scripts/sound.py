@@ -151,6 +151,19 @@ def events(T, base, manifest):
     if cta:
         add(cta["a"], [manifest["картка"]], g - 1)
         add(cta["a"] + 0.27, manifest.get("елемент", manifest["чипи"]), g - 2)
+        if cta.get("code"):
+            add(cta["a"] + 0.53, manifest.get("елемент", manifest["чипи"]), g - 2)
+    # Навчальні картки й стікер питання теж мають звучати: поки їх тут не
+    # було, вони з'являлися беззвучно, а перевірка цього не бачила, бо
+    # звіряла звук із цим самим списком.
+    for e in (T.get("edu") or []):
+        add(e["a"], [manifest["картка"]], g - 1)
+        n = len(e.get("chain") or e.get("items") or [])
+        for i in range(n):
+            add(e["a"] + 0.20 + i * 0.23, manifest.get("елемент", manifest["чипи"]), g - 2)
+    q = T.get("question")
+    if q:
+        add(q["a"], [manifest["картка"]], g - 1)
     test = T.get("test")
     if test:
         add(test["show"][0][0], [manifest["картка"]], g - 1)

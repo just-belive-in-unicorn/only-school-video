@@ -67,6 +67,26 @@ def transcribe(path):
 MUSIC_MIN_UNDER = 30.0   # мінімальний відрив музики від голосу
 
 
+def timed_elements(T):
+    """Усі елементи таймлайну, що мають момент появи.
+
+    Перевірка «зміни без звуку» звіряла звук зі списком подій із sound.py —
+    тобто сама із собою. Новий тип елемента не потрапляв ні туди, ні сюди
+    й з'являвся беззвучно. Цей список будується з таймлайну напряму.
+    """
+    out = []
+    if T.get("title"):
+        out.append(("заголовок", T["title"]["a"]))
+    for key in ("card", "cta", "question"):
+        if T.get(key):
+            out.append((key, T[key]["a"]))
+    for i, e in enumerate(T.get("edu") or []):
+        out.append((f"edu[{i}]", e["a"]))
+    for i, w in enumerate(T.get("words") or []):
+        out.append((f"чип[{i}]", w["a"]))
+    return out
+
+
 def main(video, timeline_path, expect=None):
     import os
     T = json.load(open(timeline_path))
@@ -90,6 +110,25 @@ def main(video, timeline_path, expect=None):
     joins = [v[0] for v in T["bounds"].values()] + [v[1] for v in T["bounds"].values()]
     def at_join(t, d):
         return any(abs(t - j) < 0.25 or abs(t + d - j) < 0.25 for j in joins)
+    # Кожен елемент таймлайну мусить мати звук появи — звіряємо з ТАЙМЛАЙНОМ,
+    # а не зі списком подій sound.py, інакше перевірка підтверджує сама себе.
+    sp_ = Path(video).parent / "sfx_only.wav"
+    if not sp_.exists():
+        sp_ = Path("sfx_only.wav")
+    if sp_.exists():
+        import sound as _S2
+        import numpy as _np
+        sx = _S2.load(str(sp_))
+        env = _np.abs(sx)
+        step = int(0.01 * _S2.SR)
+        lvl = _np.array([env[i:i + step].max() for i in range(0, len(env) - step, step)])
+        thr = max(lvl.max() * 0.06, 1e-4)
+        ons = [i * 0.01 for i in range(1, len(lvl)) if lvl[i] > thr and lvl[i - 1] <= thr]
+        silent = [n for n, t0 in timed_elements(T)
+                  if not any(abs(o - t0) < 0.35 for o in ons)]
+        (oks if not silent else fails).append(
+            f"елементи без звуку появи: {silent or 'немає'}")
+
     # Музика не має підбиратися до голосу. Рівень міряємо по всьому
     # матеріалу: колись він рахувався по перших 0.3 с, і трек із тихим
     # вступом ішов у мікс на 17 dB гучніше, ніж мав.
