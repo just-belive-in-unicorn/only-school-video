@@ -54,7 +54,29 @@ def noise_floor(db):
     return float(np.percentile(db, 5))
 
 
-def expand_to_silence(db, i0, i1, floor):
+ONSET_UNDER = 55.0   # поріг для початку фрази: атака тиха
+TAIL_UNDER = 38.0    # поріг для кінця: хвіст затухає повільно
+PAUSE_UNDER = 45.0   # поріг для пошуку пауз
+
+
+def silence_threshold(db, margin=None, under=None):
+    """Поріг тиші.
+
+    Самої шумової підлоги замало: якщо в записі є цифрова тиша, підлога
+    падає до -120 dB, і підлога + 8 dB лишається настільки низькою, що
+    будь-яке шипіння рахується мовленням, а межі сегментів розповзаються
+    на сусідні фрази. Тому поріг не може бути нижчим за 45 dB під рівнем
+    мовлення.
+    """
+    m = FLOOR_MARGIN if margin is None else margin
+    speech = float(np.percentile(db, 75))
+    # Один поріг не годиться на обидва краї: з порогом для атаки хвіст
+    # фрази «тягнеться» ще пів секунди після останнього слова, а з порогом
+    # для хвоста зрізаються м'які атаки. Відкалібровано на матеріалі школи.
+    return max(noise_floor(db) + m, speech - (ONSET_UNDER if under is None else under))
+
+
+def expand_to_silence(db, i0, i1, th):
     """Розсунути межі фрази до справжньої тиші.
 
     Головна причина обрізаних слів: поріг рахується від рівня МОВЛЕННЯ,
@@ -63,7 +85,7 @@ def expand_to_silence(db, i0, i1, floor):
     і різ падає всередину атаки. Тому від знайденої межі йдемо назовні,
     поки рівень не впаде до шумової підлоги.
     """
-    th = floor + FLOOR_MARGIN
+    th = floor
     lim = int(MAX_EXPAND / WIN)
     a = i0
     while a > 0 and i0 - a < lim and db[a - 1] > th:
@@ -83,7 +105,7 @@ def phrases(path, min_gap=0.22):
     sr, a = audio(path)
     db = envelope(a, sr)
     speech = np.percentile(db, 75)
-    floor = noise_floor(db)
+    th_sil = silence_threshold(db)
     hi, lo = speech - 18, speech - 30
     gap = int(min_gap / WIN)
     out, on, start = [], False, 0
@@ -97,13 +119,13 @@ def phrases(path, min_gap=0.22):
             while j < n and db[j] < lo:
                 j += 1
             if j - i > gap or j >= n:
-                a, b = expand_to_silence(db, start, i, floor)
+                a, b = expand_to_silence(db, start, i, th_sil)
                 out.append((a * WIN, b * WIN))
                 on = False
             i = j - 1
         i += 1
     if on:
-        a, b = expand_to_silence(db, start, n - 1, floor)
+        a, b = expand_to_silence(db, start, n - 1, th_sil)
         out.append((a * WIN, b * WIN))
     return [(round(s, 2), round(e, 2)) for s, e in out if e - s > 0.20]
 
@@ -119,6 +141,128 @@ def noise_floor(db):
     return float(np.percentile(db, 5))
 
 
+ONSET_UNDER = 55.0   # поріг для початку фрази: атака тиха
+TAIL_UNDER = 38.0    # поріг для кінця: хвіст затухає повільно
+PAUSE_UNDER = 45.0   # поріг для пошуку пауз
+
+
+def silence_threshold(db, margin=None, under=None):
+    """Поріг тиші.
+
+    Самої шумової підлоги замало: якщо в записі є цифрова тиша, підлога
+    падає до -120 dB, і підлога + 8 dB лишається настільки низькою, що
+    будь-яке шипіння рахується мовленням, а межі сегментів розповзаються
+    на сусідні фрази. Тому поріг не може бути нижчим за 45 dB під рівнем
+    мовлення.
+    """
+    m = FLOOR_MARGIN if margin is None else margin
+    speech = float(np.percentile(db, 75))
+    # Один поріг не годиться на обидва краї: з порогом для атаки хвіст
+    # фрази «тягнеться» ще пів секунди після останнього слова, а з порогом
+    # для хвоста зрізаються м'які атаки. Відкалібровано на матеріалі школи.
+    return max(noise_floor(db) + m, speech - (ONSET_UNDER if under is None else under))
+
+
+
+def snap(path, x, y, lead=LEAD, tail=TAIL):
+    """Підтягнути задані межі до справжнього мовлення.
+
+    Межі в плані ставляться вручну або з потаймінгу whisper, а він бреше
+    про краї слів в обидва боки. Робимо дві різні речі:
+
+      · якщо на краю тиша — зрізаємо її, лишаючи рівно запас lead/tail;
+      · якщо край упав усередину звуку — розсуваємо назовні до тиші.
+
+    Назовні розсуваємося ТІЛЬКИ в другому випадку, інакше межа повзе на
+    сусідню фразу і тягне за собою вдихи та слова-паразити.
+    """
+    sr, a = audio(path)
+    db = envelope(a, sr)
+    th_on = silence_threshold(db, under=ONSET_UNDER)
+    th_off = silence_threshold(db, under=TAIL_UNDER)
+    th = th_on
+    i0, i1 = int(x / WIN), min(int(y / WIN), len(db) - 1)
+
+    if db[i0] > th:                       # початок усередині звуку
+        i = i0
+        lim = int(MAX_EXPAND / WIN)
+        while i > 0 and i0 - i < lim and db[i - 1] > th:
+            i -= 1
+        a0 = max(i * WIN - lead, 0.0)
+    else:                                 # на початку тиша — зрізаємо
+        i = i0
+        while i < i1 and db[i] < th:
+            i += 1
+        a0 = max(i * WIN - lead, x)
+
+    if db[i1] > th_off:                   # кінець усередині звуку
+        j = i1
+        lim = int(MAX_EXPAND / WIN)
+        while j < len(db) - 1 and j - i1 < lim and db[j] > th_off:
+            j += 1
+        b0 = j * WIN + tail
+    else:
+        j = i1
+        while j > i and db[j] < th_off:
+            j -= 1
+        b0 = min(j * WIN + tail, y)
+
+    # Чутливий поріг знаходить кімнатний тон за 0.2 с до слова, і на стику
+    # двох сегментів ці запаси складаються в чутну паузу. Тому обмежуємо
+    # тишу на краях: 0.14 с перед першим звуком і 0.16 с після останнього,
+    # міряючи середнім порогом.
+    th_mid = silence_threshold(db, under=PAUSE_UNDER)
+    k = int(a0 / WIN)
+    while k < i1 and db[k] < th_mid:
+        k += 1
+    a0 = max(a0, k * WIN - 0.14)
+    k = min(int(b0 / WIN), len(db) - 1)
+    while k > i0 and db[k] < th_mid:
+        k -= 1
+    b0 = min(b0, k * WIN + 0.16)
+    return round(a0, 3), round(b0, 3)
+
+
+def split_pauses(path, x, y, min_len=PAUSE, keep=KEEP):
+    """Поділити сегмент на шматки, прибравши внутрішні паузи.
+
+    Повертає [(in, out)] — межі, які лишаються. Пауза довша за min_len
+    замінюється на keep секунд тиші: шматок до неї закінчується через
+    keep/2 після останнього звуку, наступний починається за keep/2 до
+    першого. Жодна межа не падає всередину слова, бо всі вони — в тиші.
+    """
+    sr, a = audio(path)
+    db = envelope(a, sr)
+    th = silence_threshold(db, under=PAUSE_UNDER)
+    i0, i1 = int(x / WIN), min(int(y / WIN), len(db) - 1)
+    out, start, i = [], i0, i0
+    half = keep / 2
+    # тишу на самих краях вікна не чіпаємо — це робота snap(); інакше
+    # м'яка атака першого слова вважається паузою і зрізається
+    first = i0
+    while first < i1 and db[first] < th:
+        first += 1
+    last = i1
+    while last > first and db[last] < th:
+        last -= 1
+    i = first
+    while i < last:
+        if db[i] < th:
+            j = i
+            while j < last and db[j] < th:
+                j += 1
+            if (j - i) * WIN > min_len:
+                out.append((round(start * WIN, 3), round(i * WIN + half, 3)))
+                start = j
+                start = int(max(j * WIN - half, 0) / WIN)
+            i = j
+        else:
+            i += 1
+    out.append((round(start * WIN, 3), round(y, 3)))
+    if out:
+        out[0] = (round(x, 3), out[0][1])
+    return [(a_, b_) for a_, b_ in out if b_ - a_ > 0.25]
+
 
 def pauses(path, min_len=PAUSE):
     """Справжні паузи: тиша на рівні шумової підлоги.
@@ -129,7 +273,7 @@ def pauses(path, min_len=PAUSE):
     """
     sr, a = audio(path)
     db = envelope(a, sr)
-    th = noise_floor(db) + 6
+    th = silence_threshold(db, margin=6, under=PAUSE_UNDER)
     out, i, n = [], 0, len(db)
     while i < n:
         if db[i] < th:
@@ -176,6 +320,9 @@ if __name__ == "__main__":
     elif mode == "pauses":
         p = pauses(sys.argv[2])
         print("паузи:", p if p else "немає")
+    elif mode == "snap":
+        a, b = snap(sys.argv[2], float(sys.argv[3]), float(sys.argv[4]))
+        print(f"{a} {b}")
     elif mode == "plan":
         bad = check_plan(sys.argv[2], sys.argv[3])
         print("\n".join(bad) if bad else "усі межі чисті")

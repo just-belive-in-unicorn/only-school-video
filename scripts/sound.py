@@ -98,16 +98,19 @@ def at_level(x, target):
 
 
 def events(T, base, manifest):
-    """Де які ефекти ставити. Субтитри НЕ озвучуємо — правило гайдлайну."""
+    """Де які ефекти ставити. Субтитри НЕ озвучуємо — правило гайдлайну.
+    Тест і підписи слів є не в кожному ролику."""
     g = base - SFX_UNDER
     ev = [(0.05, manifest["хук"], g + 7),
-          (T["title"]["a"], manifest["заголовок"], g),
-          (T["test"]["show"][0][0], manifest["картка"], g - 1),
-          (T["test"]["reveal"], manifest["правильна"], g + 2)]
+          (T["title"]["a"], manifest["заголовок"], g)]
+    test = T.get("test")
+    if test:
+        ev.append((test["show"][0][0], manifest["картка"], g - 1))
+        ev.append((test["reveal"], manifest["правильна"], g + 2))
     tr, ch = manifest["склейки"], manifest["чипи"]
-    for i, c in enumerate(T["cuts"]):
+    for i, c in enumerate(T.get("cuts", [])):
         ev.append((c - 0.03, tr[i % len(tr)], g))
-    for i, w in enumerate(T["words"]):
+    for i, w in enumerate(T.get("words") or []):
         ev.append((w["a"] + 0.12, ch[i % len(ch)], g - 1))
     return sorted(ev)
 

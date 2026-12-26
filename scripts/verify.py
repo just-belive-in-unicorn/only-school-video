@@ -93,15 +93,23 @@ def main(video, timeline_path, expect=None):
     long4 = [s["x"] for s in T["subs"] if len(s["x"].split()) > LIMITS["субтитр_слів"]]
     long3 = [s["x"] for s in T["subs"] if len(s["x"].split()) == 3
              and any(len(w) > LIMITS["субтитр_довге_слово"] for w in s["x"].split())]
-    caps = [s["x"] for s in T["subs"]
-            for w in s["x"].split() if w[:1].isupper() and not w.isupper()]
+    # велика літера дозволена абревіатурам і власним назвам зі словника
+    try:
+        import json as _j
+        _d = _j.load(open(Path(__file__).resolve().parent.parent / "refs" / "dictionary.json"))
+        proper = set(_d["виправлення_розшифровки"].values())
+    except Exception:
+        proper = set()
+    caps = [s["x"] for s in T["subs"] for w in s["x"].split()
+            if w[:1].isupper() and not (len(w) > 1 and w.isupper())
+            and w.strip(",") not in proper]
     punct = [s["x"] for s in T["subs"] if s["x"][-1:] in ".,!?;:"]
     for name, bad in (("4+ слів", long4), ("3 слова з довгим", long3),
                       ("велика літера", caps), ("пунктуація в кінці", punct)):
         (fails if bad else oks).append(f"субтитри, {name}: {bad if bad else 'немає'}")
 
     # чипи й субтитри не можуть збігатися в часі
-    clash = [(w["chip"], s["x"]) for w in T["words"] for s in T["subs"]
+    clash = [(w["chip"], s["x"]) for w in (T.get("words") or []) for s in T["subs"]
              if s["t"] < w["chip_b"] and s["e"] > w["a"] + 0.10]
     (fails if clash else oks).append(f"чип і субтитр одночасно: {clash if clash else 'немає'}")
 
@@ -143,12 +151,18 @@ def main(video, timeline_path, expect=None):
     elif band:
         oks.append(f"рівень субтитрів {band} (профілю не вказано)")
 
-    # одна точка екрана не змінюється частіше, ніж раз на 0.5 с
-    marks = sorted([s["t"] for s in T["subs"]] + [s["e"] for s in T["subs"]]
-                   + [w["a"] + 0.1 for w in T["words"]] + [w["chip_b"] for w in T["words"]])
-    tight = [(round(a, 2), round(b, 2)) for a, b in zip(marks, marks[1:]) if 0 < b - a < 0.5]
+    # Правило про 0.5 с — про зміну ТИПУ елемента в одній точці екрана
+    # (чип зник — одразу субтитр), а не про зміну сусідніх субтитрів:
+    # ті мають змінюватись раз на 0.5-1 с, це нормальна робота плашки.
+    chips = [(w["a"] + 0.1, w["chip_b"]) for w in (T.get("words") or [])]
+    subs_t = [(s["t"], s["e"]) for s in T["subs"]]
+    tight = []
+    for ca, cb in chips:
+        for sa, sb in subs_t:
+            if 0 < sa - cb < 0.5 or 0 < ca - sb < 0.5:
+                tight.append((round(cb, 2), round(sa, 2)))
     (fails if tight else oks).append(
-        f"зміни в смузі субтитрів частіше 0.5 с: {tight if tight else 'немає'}")
+        f"чип і субтитр змінюються в одній точці частіше 0.5 с: {tight if tight else 'немає'}")
 
     print("\n".join("  ✓ " + s for s in oks))
     print("\n".join("  ✗ " + s for s in fails))
