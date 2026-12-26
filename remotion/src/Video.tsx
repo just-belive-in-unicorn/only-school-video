@@ -11,11 +11,13 @@ if (typeof document !== 'undefined') {
   const el = document.createElement('style');
   el.textContent = `
 @font-face{font-family:'Druk';src:url('${staticFile('Druk.ttf')}') format('truetype');font-display:block}
-@font-face{font-family:'Gilroy';src:url('${staticFile('Gilroy.ttf')}') format('truetype');font-display:block}`;
+@font-face{font-family:'Gilroy';src:url('${staticFile('Gilroy.ttf')}') format('truetype');font-weight:500;font-display:block}
+@font-face{font-family:'Gilroy';src:url('${staticFile('Gilroy-Bold.ttf')}') format('truetype');font-weight:700;font-display:block}`;
   document.head.appendChild(el);
   Promise.all([
     (document as any).fonts.load('112px Druk'),
     (document as any).fonts.load('38px Gilroy'),
+    (document as any).fonts.load('700 38px Gilroy'),
   ])
     .then(() => (document as any).fonts.ready)
     .then(() => continueRender(fontHandle))
@@ -205,7 +207,7 @@ const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
               <circle cx="12" cy="17.3" r="1.25" fill="#111" />
             </svg>
           </span>
-          <span style={{ fontFamily: 'Gilroy', fontSize: 28, color: ON_ACCENT,
+          <span style={{ fontFamily: 'Gilroy', fontWeight: 700, fontSize: 28, color: ON_ACCENT,
                          letterSpacing: '0.01em', paddingTop: '0.076em', whiteSpace: 'nowrap' }}>
             ТИПОВА ПОМИЛКА
           </span>
@@ -215,14 +217,13 @@ const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
           style={{
             marginTop: -12, background: '#fff', border: `3px solid ${ACCENT}`,
             borderRadius: RADIUS_S, borderTopLeftRadius: 0,
-            padding: '24px 24px 24px', boxShadow: SHADOW_CARD, textAlign: 'left',
+            padding: '26px 28px 24px', boxShadow: SHADOW_CARD, textAlign: 'left',
           }}
         >
           <div
             style={{
-              background: MAIN, color: '#fff', borderRadius: 24,
-              padding: '16px 26px 12px', fontFamily: 'Gilroy', fontSize: 38,
-              lineHeight: '44px', letterSpacing: '-0.01em', textAlign: 'center',
+              fontFamily: 'Gilroy', fontWeight: 700, fontSize: 42, lineHeight: '50px',
+              letterSpacing: '-0.01em', color: MAIN, textAlign: 'left',
             }}
           >
             {card.formula}
@@ -252,7 +253,9 @@ const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
             <span style={{ color: 'rgba(0,0,0,.40)' }}>→</span>
             <span>
               {p.good.slice(0, -1)}
-              <span style={{ color: MAIN, borderBottom: `3px solid ${MAIN}` }}>{p.good.slice(-1)}</span>
+              <span style={{ color: MAIN, fontWeight: 700, borderBottom: `3px solid ${MAIN}` }}>
+                {p.good.slice(-1)}
+              </span>
             </span>
           </div>
         );
