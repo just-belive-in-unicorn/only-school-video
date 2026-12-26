@@ -64,7 +64,7 @@ def transcribe(path):
     return [[w.start, w.end, w.word] for s in segs for w in s.words]
 
 
-MUSIC_MIN_UNDER = 24.0   # мінімальний відрив музики від голосу
+MUSIC_MIN_UNDER = 30.0   # мінімальний відрив музики від голосу
 
 
 def main(video, timeline_path, expect=None):

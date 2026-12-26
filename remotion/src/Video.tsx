@@ -35,6 +35,10 @@ const ON_ACCENT: string = (T as any).on_accent ?? '#412402';
 /* Колір тексту поверх main — із токена предмета, а не «білий завжди».
    У історії main (#EBA914) світлий: білий на ньому не проходить контраст. */
 const ON_MAIN: string = (T as any).on_main ?? '#FFFFFF';
+/* Акцент заголовка окремо від accent предмета: на темному відео малиновий
+   #B61D70 ледь відрізняється від тла. Фірмовий помаранчевий світліший і
+   лишає accent за плашками субтитрів. */
+const TITLE_ACC: string = (T as any).title_accent ?? ACCENT;
 const RADIUS_S = 9;
 const SHADOW_CARD = '0 12px 40px rgba(0,0,0,0.12)';
 const GREEN = '#1FA971';
@@ -109,7 +113,7 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
                           display: 'inline-block',
                           fontFamily: 'Druk', fontSize: 112, lineHeight: '101px',
                           letterSpacing: '-0.05em',
-                          color: whole || ci === accAt ? ACCENT : '#fff',
+                          color: whole || ci === accAt ? TITLE_ACC : '#fff',
                           textShadow: '0 4px 24px rgba(0,0,0,0.45)',
                         }}
                       >
@@ -327,6 +331,131 @@ const Plate: React.FC<{
 
 /** Заключна картка: конспект у каналі викладачки. Оформлення наше —
  *  чужі логотипи й фірмовий стиль месенджера не відтворюємо. */
+/** Навчальні елементи за дизайн-системою («Рубрики»): ярлик кольору accent
+ *  зі значком у білому квадраті, що сидить на лівому верхньому куті білої
+ *  картки з обводкою 3px accent. Назва рубрики — Gilroy Medium великими
+ *  (жирний Gilroy у рубриках заборонений, виділяємо кольором). Текст уліво.
+ *  Картка стоїть НАД субтитрами, тому субтитри не доводиться гасити. */
+const PuzzleIcon: React.FC = () => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill={ACCENT}>
+    <path d="M10.2 2h3.6v1.1c0 1.1.9 2 2 2s2-.9 2-2V2H22v4.2h-1.1c-1.1 0-2 .9-2 2s.9 2 2 2H22V22h-4.2v-1.1c0-1.1-.9-2-2-2s-2 .9-2 2V22H2v-4.2h1.1c1.1 0 2-.9 2-2s-.9-2-2-2H2V2h8.2z" />
+  </svg>
+);
+
+const EduCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
+  const e = (T as any).edu as any[] | undefined;
+  if (!e) return null;
+  return (
+    <>
+      {e.map((c, i) => {
+        const a = Math.round(c.a * fps);
+        const b = Math.round(c.b * fps);
+        if (frame < a - 1 || frame > b) return null;
+        const inS = spring({ frame: frame - a, fps, config: { damping: 15, mass: 0.6, stiffness: 175 } });
+        const out = interpolate(frame, [b - 8, b], [1, 0], {
+          extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.cubic),
+        });
+        const k = Math.min(inS, out);
+        return (
+          <div
+            key={`e${i}`}
+            style={{
+              position: 'absolute', left: 150, width: 780,
+              bottom: 1920 - (SUB_TOP - 36), opacity: k,
+              transform: `translateY(${interpolate(k, [0, 1], [24, 0])}px)`,
+            }}
+          >
+            {c.label ? (
+              <div style={{ display: 'flex' }}>
+                <div
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 12,
+                    background: ACCENT, color: ON_ACCENT, borderRadius: `${RADIUS_S}px ${RADIUS_S}px 0 0`,
+                    padding: '12px 24px 12px 12px',
+                  }}
+                >
+                  <span style={{ background: '#fff', borderRadius: RADIUS_S, width: 44, height: 44,
+                                 display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <PuzzleIcon />
+                  </span>
+                  <span style={{ fontFamily: 'Gilroy', fontSize: 30, letterSpacing: '0.02em',
+                                 textTransform: 'uppercase', paddingTop: '0.076em' }}>
+                    {c.label}
+                  </span>
+                </div>
+              </div>
+            ) : null}
+            <div
+              style={{
+                background: '#fff', border: `3px solid ${ACCENT}`,
+                borderRadius: c.label ? `0 ${RADIUS_S}px ${RADIUS_S}px ${RADIUS_S}px` : RADIUS_S,
+                padding: '32px 36px', boxShadow: SHADOW_CARD,
+                display: 'flex', flexDirection: 'column', gap: 18,
+              }}
+            >
+              {c.note ? (
+                <div style={{ fontFamily: 'Gilroy', fontSize: 34, color: 'rgba(0,0,0,0.56)' }}>{c.note}</div>
+              ) : null}
+              {c.chain ? (
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'nowrap', gap: 10 }}>
+                  {c.chain.map((w: string, wi: number) => {
+                    const d = a + 6 + wi * 7;
+                    const p = Math.min(Math.max((frame - d) / 10, 0), 1);
+                    return (
+                      <React.Fragment key={wi}>
+                        {wi ? (
+                          <svg width="28" height="18" viewBox="0 0 34 18" style={{ opacity: p, flexShrink: 0 }}>
+                            <path d="M1 9h27M22 3l6 6-6 6" fill="none" stroke={MAIN}
+                                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        ) : null}
+                        <span
+                          style={{
+                            fontFamily: 'Gilroy', fontSize: 36, color: INK, whiteSpace: 'nowrap',
+                            background: wi === c.chain.length - 1 ? MAIN : 'rgba(0,0,0,0.05)',
+                            borderRadius: 999, padding: '0.076em 20px 0', height: 62,
+                            display: 'flex', alignItems: 'center', flexShrink: 0,
+                            opacity: p, transform: `translateY(${(1 - p) * 10}px)`,
+                          }}
+                        >
+                          {w}
+                        </span>
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              ) : null}
+              {c.items ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {c.items.map((it: string, ii: number) => {
+                    const d = a + 6 + ii * 8;
+                    const p = Math.min(Math.max((frame - d) / 10, 0), 1);
+                    return (
+                      <div key={ii} style={{ display: 'flex', alignItems: 'center', gap: 12,
+                                             opacity: p, transform: `translateY(${(1 - p) * 10}px)` }}>
+                        <span style={{ width: 48, height: 48, borderRadius: 999, background: ACCENT,
+                                       display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={ON_ACCENT}
+                               strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M4 12.5l5 5L20 6.5" />
+                          </svg>
+                        </span>
+                        <span style={{ fontFamily: 'Gilroy', fontSize: 36, color: INK, paddingTop: '0.076em' }}>
+                          {it}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
 /** Стікер «Питання» (дизайн-система, §6): шапка кольору main з малим
  *  підписом, біле тіло, питання по центру. Ставимо, коли питання лунає
  *  в кадрі з іншого боку розмови. */
@@ -407,7 +536,7 @@ const CtaCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
           <span>{c.lead}</span>
           <span
             style={{
-              background: ACCENT, color: ON_ACCENT, borderRadius: 999,
+              background: c.color ?? ACCENT, color: '#fff', borderRadius: 999,
               padding: '0.076em 36px 0', height: 72, display: 'flex', alignItems: 'center',
               fontSize: 44, fontWeight: 700, letterSpacing: '-0.01em',
             }}
@@ -520,6 +649,7 @@ export const Main: React.FC = () => {
       ))}
 
       <RuleCard frame={frame} fps={fps} />
+      <EduCard frame={frame} fps={fps} />
       <QuestionSticker frame={frame} fps={fps} />
       <Glare frame={frame} fps={fps} />
       <CtaCard frame={frame} fps={fps} />
