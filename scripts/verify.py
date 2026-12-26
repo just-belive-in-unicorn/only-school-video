@@ -164,6 +164,40 @@ def main(video, timeline_path, expect=None):
     (fails if tight else oks).append(
         f"чип і субтитр змінюються в одній точці частіше 0.5 с: {tight if tight else 'немає'}")
 
+    # Пропуски елементів: Chromium при паралельному рендері губить шари на
+    # окремих кадрах — елемент зникає на 1-2 кадри. Рендеримо в один потік
+    # і перевіряємо кожен кадр оверлея проти чистого кадру.
+    import os
+    if os.path.isdir("main") and os.path.exists("overlay.mp4"):
+        import cv2
+        cap = cv2.VideoCapture("overlay.mp4")
+        bands = {"картка": (700, 1280), "субтитр": (T.get("subtitle_top", 1180) - 8,
+                                                    T.get("subtitle_top", 1180) + 80)}
+        spans = {}
+        if T.get("card"):
+            spans["картка"] = (int(T["card"]["a"] * 30) + 8, int(T["card"].get("b", 1e4) * 30) - 8)
+        # вікно починаємо після завершення появи (8 кадрів) і закінчуємо до зникнення
+        subs_sp = [(int(s["t"] * 30) + 8, int(s["e"] * 30) - 8) for s in T["subs"]]
+        drop = {k: [] for k in bands}
+        f = 0
+        while True:
+            ok_, ov = cap.read()
+            if not ok_:
+                break
+            f += 1
+            base = cv2.imread(f"main/{f:04d}.jpg")
+            if base is None:
+                continue
+            d = cv2.absdiff(ov, base).max(axis=2)
+            for name, (y0, y1) in bands.items():
+                inside = (any(x <= f <= y for x, y in subs_sp) if name == "субтитр"
+                          else (name in spans and spans[name][0] <= f <= spans[name][1]))
+                if inside and (d[y0:y1, 96:984] > 60).sum() < 1500:
+                    drop[name].append(f)
+        cap.release()
+        bad = {k: v2[:10] for k, v2 in drop.items() if v2}
+        (fails if bad else oks).append(f"пропуски елементів у кадрах: {bad if bad else 'немає'}")
+
     print("\n".join("  ✓ " + s for s in oks))
     print("\n".join("  ✗ " + s for s in fails))
     return 1 if fails else 0

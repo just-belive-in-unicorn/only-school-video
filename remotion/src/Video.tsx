@@ -28,7 +28,10 @@ const MAIN: string = (T as any).main ?? '#5F4A8B';
 const ACCENT: string = (T as any).accent ?? '#FCD213';
 const PURPLE = MAIN;
 const YELLOW = ACCENT;
-const INK = '#1A1A1A';
+const INK = '#000000';
+const ON_ACCENT: string = (T as any).on_accent ?? '#412402';
+const RADIUS_S = 9;
+const SHADOW_CARD = '0 12px 40px rgba(0,0,0,0.12)';
 const GREEN = '#1FA971';
 const SUB_TOP: number = (T as any).subtitle_top ?? 1180;
 
@@ -99,7 +102,7 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
                           fontFamily: 'Druk', fontSize: 112, lineHeight: '101px',
                           letterSpacing: '-0.05em',
                           color: ci === accAt ? ACCENT : '#fff',
-                          textShadow: '0 2px 14px rgba(0,0,0,.42)',
+                          textShadow: '0 4px 24px rgba(0,0,0,0.45)',
                         }}
                       >
                         {ch}
@@ -188,33 +191,34 @@ const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
       <div
         style={{
           position: 'relative', background: '#fff', border: `3px solid ${ACCENT}`,
-          borderRadius: 24, padding: '40px 32px 28px',
-          boxShadow: '0 14px 44px rgba(0,0,0,.16)',
+          borderRadius: RADIUS_S, padding: '44px 36px 32px',
+          boxShadow: SHADOW_CARD,
         }}
       >
         <div
           style={{
             position: 'absolute', left: -3, top: -22, height: 52,
             display: 'flex', alignItems: 'center', gap: 10,
-            background: MAIN, borderRadius: 12, padding: '0 16px 0 8px',
+            background: ACCENT, borderRadius: RADIUS_S, padding: '0 16px 0 8px',
           }}
         >
-          <span style={{ width: 36, height: 36, borderRadius: 8, background: '#fff',
+          <span style={{ width: 36, height: 36, borderRadius: RADIUS_S, background: '#fff',
                          display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M12 4l9 16H3l9-16z" stroke={MAIN} strokeWidth="2.2" strokeLinejoin="round" />
-              <path d="M12 10v4M12 17h.01" stroke={MAIN} strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M12 4l9 16H3l9-16z" stroke={ON_ACCENT} strokeWidth="2.2" strokeLinejoin="round" />
+              <path d="M12 10v4M12 17h.01" stroke={ON_ACCENT} strokeWidth="2.2" strokeLinecap="round" />
             </svg>
           </span>
-          <span style={{ fontFamily: 'Gilroy', fontSize: 24, color: '#fff', letterSpacing: '0.02em' }}>
+          <span style={{ fontFamily: 'Gilroy', fontSize: 26, color: ON_ACCENT,
+                         letterSpacing: '0.02em', paddingTop: '0.076em' }}>
             ТИПОВА ПОМИЛКА
           </span>
         </div>
 
         {/* формула — окремою смугою кольору main із текстом paper */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left' }}>
-          <span style={{ background: MAIN, color: '#fff', borderRadius: 12,
-                         padding: '6px 16px', fontFamily: 'Druk', fontSize: 40,
+          <span style={{ background: MAIN, color: '#fff', borderRadius: 24,
+                         padding: '8px 18px', fontFamily: 'Druk', fontSize: 40,
                          letterSpacing: '-0.03em', whiteSpace: 'nowrap' }}>
             {card.head}
           </span>
@@ -236,14 +240,14 @@ const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
             key={i}
             style={{
               display: 'flex', alignItems: 'center', gap: 12, alignSelf: 'flex-start',
-              background: '#fff', borderRadius: 30, height: 60, padding: '0 24px',
-              boxShadow: '0 8px 24px rgba(0,0,0,.16)',
+              background: '#fff', borderRadius: 999, height: 60, padding: '0.076em 24px 0',
+              boxShadow: SHADOW_CARD,
               opacity: pk, transform: `translateX(${interpolate(pk, [0, 1], [-16, 0])}px)`,
-              fontFamily: 'Gilroy', fontSize: 30, color: INK, whiteSpace: 'nowrap',
+              fontFamily: 'Gilroy', fontSize: 32, color: INK, whiteSpace: 'nowrap',
             }}
           >
-            <span style={{ color: 'rgba(26,26,28,.42)', textDecoration: 'line-through' }}>{p.bad}</span>
-            <span style={{ color: 'rgba(26,26,28,.42)' }}>→</span>
+            <span style={{ color: 'rgba(0,0,0,.40)', textDecoration: 'line-through' }}>{p.bad}</span>
+            <span style={{ color: 'rgba(0,0,0,.40)' }}>→</span>
             <span>
               {p.good.slice(0, -1)}
               <span style={{ color: MAIN, borderBottom: `3px solid ${MAIN}` }}>{p.good.slice(-1)}</span>
@@ -278,8 +282,12 @@ const Plate: React.FC<{
     >
       <span
         style={{
-          fontFamily: 'Gilroy', fontSize: small ? 32 : 38, lineHeight: small ? '56px' : '64px',
-          background: bg, color: fg, padding: small ? '0 22px' : '0 28px', borderRadius: 24,
+          fontFamily: 'Gilroy', fontSize: small ? 36 : 40, lineHeight: '1',
+          letterSpacing: '-0.01em',
+          height: small ? 60 : 72, display: 'inline-flex', alignItems: 'center',
+          paddingTop: '0.076em',
+          background: bg, color: fg, padding: small ? '0.076em 24px 0' : '0.076em 36px 0',
+          borderRadius: 999,
           transform: `scale(${interpolate(k, [0, 1], [0.94, 1])})`,
           whiteSpace: 'nowrap', boxShadow: '0 6px 26px rgba(0,0,0,.22)', maxWidth: 780,
         }}
@@ -321,12 +329,12 @@ const CtaCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
         position: 'absolute', left: 180, width: 720, top: c.top ?? 880,
         transform: `translateY(${interpolate(k, [0, 1], [26, 0])}px)`,
         opacity: k,
-        background: '#fff', borderRadius: 28, padding: '22px 24px',
-        boxShadow: '0 14px 44px rgba(0,0,0,.28)',
+        background: '#fff', borderRadius: 24, padding: '24px 28px',
+        boxShadow: SHADOW_CARD,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <div style={{ width: 56, height: 56, borderRadius: 18, background: MAIN, flexShrink: 0,
+        <div style={{ width: 56, height: 56, borderRadius: RADIUS_S, background: MAIN, flexShrink: 0,
                       display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div style={{ width: 24, height: 30, borderRadius: 4, background: '#fff' }} />
         </div>
@@ -339,7 +347,7 @@ const CtaCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
         style={{
           marginTop: 18, opacity: k2,
           transform: `translateY(${interpolate(k2, [0, 1], [10, 0])}px)`,
-          background: MAIN, color: '#fff', borderRadius: 16, padding: '14px 0',
+          background: MAIN, color: '#fff', borderRadius: 999, padding: '16px 0',
           textAlign: 'center', fontFamily: 'Gilroy', fontSize: 28,
         }}
       >
