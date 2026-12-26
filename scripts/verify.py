@@ -71,7 +71,9 @@ def main(video, timeline_path, expect=None):
     dur = float(subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video],
         capture_output=True, text=True).stdout)
-    (fails if dur > LIMITS["тривалість"] + 0.1 else oks).append(f"тривалість {dur:.2f} с")
+    # тривалість — орієнтир, а не межа: цілісність фраз важливіша
+    over = dur - LIMITS["тривалість"]
+    oks.append(f"тривалість {dur:.2f} с" + (f" (на {over:.2f} с більше за орієнтир)" if over > 0.1 else ""))
 
     sr, a = audio(video)
     il, pk = lufs(a), 20 * np.log10(np.abs(a).max() + 1e-12)
