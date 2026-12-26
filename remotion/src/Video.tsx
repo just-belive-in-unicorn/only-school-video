@@ -49,74 +49,64 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   if (frame < a || frame > b) return null;
 
   const lines = T.title.text.split('<br>');
-  // затемнення з'являється РАЗОМ із першою літерою однією кривою:
-  // окремий фейд читався як спалах перед текстом
   const inK = interpolate(frame, [a, a + 7], [0, 1], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic),
   });
   const out = interpolate(frame, [b - 7, b], [1, 0], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.cubic),
   });
-  const k = Math.min(inK, out);
 
-  let idx = 0;
   return (
     <>
       <AbsoluteFill
         style={{
-          background: 'linear-gradient(to top, rgba(0,0,0,.56) 0%, rgba(0,0,0,.50) 46%, rgba(0,0,0,.40) 56%, rgba(0,0,0,0) 70%)',
-          opacity: k,
+          background: 'linear-gradient(to top, rgba(0,0,0,.38) 0%, rgba(0,0,0,.33) 46%, rgba(0,0,0,.26) 56%, rgba(0,0,0,0) 70%)',
+          opacity: Math.min(inK, out),
         }}
       />
       <div style={{ position: 'absolute', left: 0, right: 0, top: 1008, textAlign: 'center', opacity: out }}>
-        {lines.map((line, li) => (
-          <div key={li} style={{ height: 108, overflow: 'hidden', position: 'relative' }}>
-            <div style={{ position: 'absolute', inset: 0, display: 'flex',
-                          justifyContent: 'center', alignItems: 'flex-end' }}>
-              {line.split(' ').map((word, wi) => (
-                <span key={wi} style={{ display: 'inline-block', marginRight: 24, whiteSpace: 'nowrap' }}>
-                  {word.replace(/\*/g, '').split('').map((ch, ci) => {
-                    const plain = word.replace(/\*/g, '');
-                    const acc = /\*/.test(word) && ci === plain.length - (plain.endsWith('?') ? 2 : 1);
-                    // Весь текст присутній у розмітці з першого кадру, тому
-                    // рядок не перецентровується на кожній новій літері.
-                    // Анімуємо лише підйом з-під маски — без власної
-                    // прозорості в літери, інакше вона мерехтить.
-                    const d = a + idx++ * 0.45;
-                    const p = Math.min(Math.max((frame - d) / 10, 0), 1);
-                    const rise = (1 - backOut(p)) * 108;
-                    return (
-                      <span
-                        key={ci}
-                        style={{
-                          display: 'inline-block',
-                          fontFamily: 'Druk', fontSize: 112, lineHeight: '101px',
-                          letterSpacing: '-0.05em',
-                          color: acc ? ACCENT : '#fff',
-                          textShadow: '0 2px 10px rgba(0,0,0,.92), 0 6px 30px rgba(0,0,0,.62)',
-                          transform: `translate3d(0, ${rise}px, 0)`,
-                        }}
-                      >
-                        {ch}
-                      </span>
-                    );
-                  })}
-                </span>
-              ))}
+        {lines.map((line, li) => {
+          // Анімуємо РЯДОК цілком, не окремі літери. Коли кожна літера має
+          // власний таймінг, сусідні приземляються з різницею в частки
+          // кадру і рядок мерехтить.
+          const d = a + li * 4;
+          const p = Math.min(Math.max((frame - d) / 11, 0), 1);
+          const rise = (1 - backOut(p)) * 108;
+          return (
+            <div key={li} style={{ height: 108, overflow: 'hidden', position: 'relative' }}>
+              <div
+                style={{
+                  position: 'absolute', inset: 0, display: 'flex',
+                  justifyContent: 'center', alignItems: 'flex-end',
+                  transform: `translate3d(0, ${rise}px, 0)`,
+                }}
+              >
+                {line.split(' ').map((word, wi) => {
+                  const plain = word.replace(/\*/g, '');
+                  const accAt = /\*/.test(word) ? plain.length - (plain.endsWith('?') ? 2 : 1) : -1;
+                  return (
+                    <span key={wi} style={{ display: 'inline-block', marginRight: 24, whiteSpace: 'nowrap' }}>
+                      {plain.split('').map((ch, ci) => (
+                        <span
+                          key={ci}
+                          style={{
+                            display: 'inline-block',
+                            fontFamily: 'Druk', fontSize: 112, lineHeight: '101px',
+                            letterSpacing: '-0.05em',
+                            color: ci === accAt ? ACCENT : '#fff',
+                            textShadow: '0 2px 10px rgba(0,0,0,.92), 0 6px 30px rgba(0,0,0,.62)',
+                          }}
+                        >
+                          {ch}
+                        </span>
+                      ))}
+                    </span>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
-          <div
-            style={{
-              height: 12, borderRadius: 6, background: ACCENT,
-              width: interpolate(
-                spring({ frame: frame - (a + 11), fps, config: { damping: 16, mass: 0.6, stiffness: 150 } }),
-                [0, 1], [0, 520],
-              ),
-            }}
-          />
-        </div>
+          );
+        })}
       </div>
     </>
   );
@@ -128,8 +118,12 @@ const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   const card = (T as any).card;
   if (!card) return null;
   const a = Math.round(card.a * fps);
-  if (frame < a) return null;
-  const k = spring({ frame: frame - a, fps, config: { damping: 16, mass: 0.6, stiffness: 150 } });
+  const end = card.b ? Math.round(card.b * fps) : 1e9;
+  if (frame < a || frame > end) return null;
+  const k = Math.min(
+    spring({ frame: frame - a, fps, config: { damping: 16, mass: 0.6, stiffness: 150 } }),
+    interpolate(frame, [end - 7, end], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
+  );
   const t = frame / fps;
   return (
     <div
@@ -141,8 +135,14 @@ const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
         boxShadow: '0 14px 44px rgba(0,0,0,.28)',
       }}
     >
-      <div style={{ fontFamily: 'Gilroy', fontSize: 34, lineHeight: '44px', color: INK, fontWeight: 600 }}>
-        {card.rule}
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
+        <span style={{ fontFamily: 'Druk', fontSize: 46, lineHeight: '46px', color: MAIN,
+                       letterSpacing: '-0.03em' }}>
+          {card.head}
+        </span>
+        <span style={{ fontFamily: 'Gilroy', fontSize: 30, lineHeight: '38px', color: INK }}>
+          {card.rule}
+        </span>
       </div>
       {(card.pairs ?? []).map((p: any, i: number) => {
         const pa = Math.round(p.a * fps);
@@ -287,6 +287,49 @@ const Card: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
 
 /* ───────────────────────── композиція ───────────────────────── */
 
+/** Заключна картка: конспект у каналі викладачки. Оформлення наше —
+ *  чужі логотипи й фірмовий стиль месенджера не відтворюємо. */
+const CtaCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
+  const c = (T as any).cta;
+  if (!c) return null;
+  const a = Math.round(c.a * fps);
+  if (frame < a) return null;
+  const k = spring({ frame: frame - a, fps, config: { damping: 16, mass: 0.6, stiffness: 160 } });
+  const k2 = spring({ frame: frame - a - 8, fps, config: { damping: 15, mass: 0.55, stiffness: 170 } });
+  return (
+    <div
+      style={{
+        position: 'absolute', left: 180, width: 720, top: c.top ?? 880,
+        transform: `translateY(${interpolate(k, [0, 1], [26, 0])}px)`,
+        opacity: k,
+        background: '#fff', borderRadius: 28, padding: '22px 24px',
+        boxShadow: '0 14px 44px rgba(0,0,0,.28)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div style={{ width: 56, height: 56, borderRadius: 18, background: MAIN, flexShrink: 0,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 24, height: 30, borderRadius: 4, background: '#fff' }} />
+        </div>
+        <div>
+          <div style={{ fontFamily: 'Gilroy', fontSize: 30, color: INK, fontWeight: 600 }}>{c.title}</div>
+          <div style={{ fontFamily: 'Gilroy', fontSize: 24, color: '#8A8A94' }}>{c.channel}</div>
+        </div>
+      </div>
+      <div
+        style={{
+          marginTop: 18, opacity: k2,
+          transform: `translateY(${interpolate(k2, [0, 1], [10, 0])}px)`,
+          background: MAIN, color: '#fff', borderRadius: 16, padding: '14px 0',
+          textAlign: 'center', fontFamily: 'Gilroy', fontSize: 28,
+        }}
+      >
+        {c.button}
+      </div>
+    </div>
+  );
+};
+
 export const Main: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -323,6 +366,7 @@ export const Main: React.FC = () => {
       ))}
 
       <RuleCard frame={frame} fps={fps} />
+      <CtaCard frame={frame} fps={fps} />
       <Card frame={frame} fps={fps} />
     </AbsoluteFill>
   );
