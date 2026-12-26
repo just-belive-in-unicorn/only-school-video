@@ -130,6 +130,24 @@ def main(video, timeline_path, expect=None):
         (fails if miss else oks).append(f"обрізані або втрачені слова: {miss if miss else 'немає'}")
         print("\nпочуто:", heard[:400])
 
+    # рівень субтитрів має збігатися з профілем викладача
+    band = T.get("subtitle_top")
+    prof = T.get("profile")
+    if prof:
+        from profile import get_level
+        want = get_level(prof)
+        (fails if band != want else oks).append(
+            f"рівень субтитрів {band} (профіль «{prof}»: {want})")
+    elif band:
+        oks.append(f"рівень субтитрів {band} (профілю не вказано)")
+
+    # одна точка екрана не змінюється частіше, ніж раз на 0.5 с
+    marks = sorted([s["t"] for s in T["subs"]] + [s["e"] for s in T["subs"]]
+                   + [w["a"] + 0.1 for w in T["words"]] + [w["chip_b"] for w in T["words"]])
+    tight = [(round(a, 2), round(b, 2)) for a, b in zip(marks, marks[1:]) if 0 < b - a < 0.5]
+    (fails if tight else oks).append(
+        f"зміни в смузі субтитрів частіше 0.5 с: {tight if tight else 'немає'}")
+
     print("\n".join("  ✓ " + s for s in oks))
     print("\n".join("  ✗ " + s for s in fails))
     return 1 if fails else 0

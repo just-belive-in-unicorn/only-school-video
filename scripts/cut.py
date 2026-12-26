@@ -25,6 +25,8 @@ import numpy as np
 from scipy.io import wavfile
 
 LEAD, TAIL, PAUSE, KEEP = 0.05, 0.08, 0.18, 0.10
+FLOOR_MARGIN = 8.0   # наскільки вище шумової підлоги ще вважаємо звуком
+MAX_EXPAND = 0.45    # далі за це не розповзаємось, с
 WIN = 0.010  # вікно аналізу, с
 
 
@@ -48,6 +50,30 @@ def envelope(a, sr):
     return 20 * np.log10(rms + 1e-12)
 
 
+def noise_floor(db):
+    return float(np.percentile(db, 5))
+
+
+def expand_to_silence(db, i0, i1, floor):
+    """Розсунути межі фрази до справжньої тиші.
+
+    Головна причина обрізаних слів: поріг рахується від рівня МОВЛЕННЯ,
+    а м'яка атака («е‑систент», «ж», «с») починається значно нижче за нього.
+    Детектор повідомляє початок фрази пізніше, ніж вона реально почалась,
+    і різ падає всередину атаки. Тому від знайденої межі йдемо назовні,
+    поки рівень не впаде до шумової підлоги.
+    """
+    th = floor + FLOOR_MARGIN
+    lim = int(MAX_EXPAND / WIN)
+    a = i0
+    while a > 0 and i0 - a < lim and db[a - 1] > th:
+        a -= 1
+    b = i1
+    while b < len(db) - 1 and b - i1 < lim and db[b] > th:
+        b += 1
+    return a, b
+
+
 def phrases(path, min_gap=0.22):
     """Межі фраз із гістерезисом. Повертає [(початок, кінець)] у секундах.
 
@@ -57,6 +83,7 @@ def phrases(path, min_gap=0.22):
     sr, a = audio(path)
     db = envelope(a, sr)
     speech = np.percentile(db, 75)
+    floor = noise_floor(db)
     hi, lo = speech - 18, speech - 30
     gap = int(min_gap / WIN)
     out, on, start = [], False, 0
@@ -70,12 +97,14 @@ def phrases(path, min_gap=0.22):
             while j < n and db[j] < lo:
                 j += 1
             if j - i > gap or j >= n:
-                out.append((start * WIN, i * WIN))
+                a, b = expand_to_silence(db, start, i, floor)
+                out.append((a * WIN, b * WIN))
                 on = False
             i = j - 1
         i += 1
     if on:
-        out.append((start * WIN, n * WIN))
+        a, b = expand_to_silence(db, start, n - 1, floor)
+        out.append((a * WIN, b * WIN))
     return [(round(s, 2), round(e, 2)) for s, e in out if e - s > 0.20]
 
 
@@ -88,6 +117,7 @@ def bounds(path, index, min_gap=0.22):
 
 def noise_floor(db):
     return float(np.percentile(db, 5))
+
 
 
 def pauses(path, min_len=PAUSE):
