@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""ONLY SCHOOL — фінальна перевірка готового ролика.
+
+Запускати ЗАВЖДИ перед тим, як сказати «готово». Перевірка об'єктивна:
+готовий файл розшифровується наново і порівнюється з очікуваним текстом.
+Обрізане слово видно одразу — whisper почує «istance» замість «assistance».
+
+  python3 verify.py OUT.mp4 timeline.json [--expect words.json]
+
+Коди виходу: 0 — усе чисто, 1 — є порушення.
+"""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.signal import lfilter
+
+from cut import audio, envelope, noise_floor, pauses
+
+# BS.1770 K-зважування
+B1 = [1.53512485958697, -2.69169618940638, 1.19839281085285]
+A1 = [1, -1.69065929318241, 0.73248077421585]
+B2 = [1.0, -2.0, 1.0]
+A2 = [1, -1.99004745483398, 0.99007225036621]
+
+LIMITS = {
+    "тривалість": 30.0,
+    "пауза": 0.22,
+    "субтитр_слів": 3,
+    "субтитр_довге_слово": 7,
+    "гучність": (-14.0, -12.0),
+    "пік": -0.3,
+    "безпечна_зона": (96, 907, 211, 1555),
+}
+
+
+def lufs(x):
+    y = lfilter(B2, A2, lfilter(B1, A1, x))
+    return -0.691 + 10 * np.log10((y ** 2).mean() + 1e-12)
+
+
+def transcribe(path):
+    """Розшифровка готового ролика — головна перевірка на обрізані слова.
+
+    Звук декодуємо самі через ffmpeg і віддаємо масивом: faster-whisper
+    читає контейнери через PyAV, і при розбіжності версій падає на .mp4.
+    """
+    import io
+    import subprocess as sp
+
+    from scipy.io import wavfile as wf
+    from faster_whisper import WhisperModel
+
+    raw = sp.run(["ffmpeg", "-v", "error", "-i", path, "-map", "0:a",
+                  "-ac", "1", "-ar", "16000", "-f", "wav", "-"],
+                 capture_output=True).stdout
+    _, a = wf.read(io.BytesIO(raw))
+    a = a.astype(np.float32) / 32768.0
+    m = WhisperModel("large-v3", device="cpu", compute_type="int8")
+    segs, _ = m.transcribe(a, language="uk", word_timestamps=True,
+                           condition_on_previous_text=False, vad_filter=False)
+    return [[w.start, w.end, w.word] for s in segs for w in s.words]
+
+
+def main(video, timeline_path, expect=None):
+    T = json.load(open(timeline_path))
+    fails, oks = [], []
+
+    dur = float(subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video],
+        capture_output=True, text=True).stdout)
+    (fails if dur > LIMITS["тривалість"] + 0.1 else oks).append(f"тривалість {dur:.2f} с")
+
+    sr, a = audio(video)
+    il, pk = lufs(a), 20 * np.log10(np.abs(a).max() + 1e-12)
+    lo, hi = LIMITS["гучність"]
+    (fails if not (lo - 1 <= il <= hi + 1) else oks).append(f"гучність {il:.1f} LUFS (ціль {lo}…{hi})")
+    (fails if pk > LIMITS["пік"] + 0.05 else oks).append(f"пік {pk:.1f} dBFS")
+
+    # пауза всередині сегмента — дефект; пауза на стику склейок — потрібний
+    # такт між реченнями, тому там допуск ширший
+    joins = [v[0] for v in T["bounds"].values()] + [v[1] for v in T["bounds"].values()]
+    def at_join(t, d):
+        return any(abs(t - j) < 0.25 or abs(t + d - j) < 0.25 for j in joins)
+    p = [x for x in pauses(video)
+         if x[1] > (0.30 if at_join(*x) else LIMITS["пауза"])]
+    (fails if p else oks).append(f"паузи: {p if p else 'немає'}")
+
+    long4 = [s["x"] for s in T["subs"] if len(s["x"].split()) > LIMITS["субтитр_слів"]]
+    long3 = [s["x"] for s in T["subs"] if len(s["x"].split()) == 3
+             and any(len(w) > LIMITS["субтитр_довге_слово"] for w in s["x"].split())]
+    caps = [s["x"] for s in T["subs"]
+            for w in s["x"].split() if w[:1].isupper() and not w.isupper()]
+    punct = [s["x"] for s in T["subs"] if s["x"][-1:] in ".,!?;:"]
+    for name, bad in (("4+ слів", long4), ("3 слова з довгим", long3),
+                      ("велика літера", caps), ("пунктуація в кінці", punct)):
+        (fails if bad else oks).append(f"субтитри, {name}: {bad if bad else 'немає'}")
+
+    # чипи й субтитри не можуть збігатися в часі
+    clash = [(w["chip"], s["x"]) for w in T["words"] for s in T["subs"]
+             if s["t"] < w["chip_b"] and s["e"] > w["a"] + 0.10]
+    (fails if clash else oks).append(f"чип і субтитр одночасно: {clash if clash else 'немає'}")
+
+    if expect:
+        got = transcribe(video)
+        heard = " ".join(w[2].strip().lower() for w in got)
+        want = json.load(open(expect))
+        # порівнюємо з тим, що МАЄ прозвучати (слова з вихідників),
+        # а не з тим, що написано на екрані: викладачка вимовляє англійські
+        # слова українською, і whisper чує «есистент», а не «assistance»
+        def norm(x):
+            return "".join(c for c in x.lower() if c.isalpha())
+        hn = norm(heard)
+        # слова, які ми свідомо нормалізуємо на екрані, не вважаємо втраченими
+        syn = {}
+        try:
+            d = json.load(open(Path(__file__).resolve().parent.parent / "refs" / "dictionary.json"))
+            syn = {norm(k): norm(v) for k, v in d["написання"].items()}
+        except Exception:
+            pass
+        def seen(w):
+            # порівнюємо за основою слова: українська словозміна («слова» →
+            # «слово») не є дефектом, а обрізане слово втрачає саме початок
+            n = norm(w)
+            k = max(4, len(n) - 3)
+            return n[:k] in hn or syn.get(n, "_")[:k] in hn
+        miss = [w for w in want if not seen(w)]
+        (fails if miss else oks).append(f"обрізані або втрачені слова: {miss if miss else 'немає'}")
+        print("\nпочуто:", heard[:400])
+
+    print("\n".join("  ✓ " + s for s in oks))
+    print("\n".join("  ✗ " + s for s in fails))
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    exp = sys.argv[sys.argv.index("--expect") + 1] if "--expect" in sys.argv else None
+    sys.exit(main(sys.argv[1], sys.argv[2], exp))

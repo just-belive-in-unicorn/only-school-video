@@ -1,0 +1,19 @@
+node_modules/
+__pycache__/
+*.pyc
+remotion/public/f
+remotion/public/timeline.json
+out.mp4
+
+# Бінарні матеріали в публічний репозиторій не кладемо:
+# шрифти Druk і Gilroy — комерційні ліцензії,
+# пак звуків і еталонні кадри — внутрішні матеріали школи.
+*.ttf
+*.otf
+*.woff*
+*.wav
+*.mp3
+*.jpg
+*.png
+*.mov
+*.mp4

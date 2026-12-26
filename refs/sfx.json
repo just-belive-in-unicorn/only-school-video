@@ -1,0 +1,8 @@
+{
+  "хук": "A02_bass_hit.wav",
+  "заголовок": "B05_sparkle.wav",
+  "картка": "B01_element_in.wav",
+  "правильна": "B04_accent_bell.wav",
+  "склейки": ["B06_sparkle.wav", "B08_sparkle.wav", "B07_sparkle.wav", "A03_element_in.wav"],
+  "чипи": ["B03_element_in.wav", "B02_element_in.wav", "B01_element_in.wav"]
+}

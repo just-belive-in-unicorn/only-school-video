@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""ONLY SCHOOL — саунд-дизайн: ефекти, музика, фінальна гучність.
+
+  python3 sound.py voice.wav timeline.json out.wav [--music track.mp3]
+
+Рівні (перевірені на матеріалі ONLY SCHOOL і узгоджені з керівником відділу):
+  ефекти   24–25 dB тихіше за голос   (гучніше — вони «лізуть» поверх мови)
+  музика   −26 LUFS під голосом, затухання 1.2 с у кінці
+  ролик    −14…−12 LUFS, лімітер 0.95, пік не вище −0.3 dBFS
+"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.io import wavfile
+from scipy.signal import lfilter, resample_poly
+
+SR = 48000
+PACK = Path(__file__).resolve().parent.parent / "assets" / "sfx"
+SFX_UNDER = 24.0          # наскільки ефекти тихіші за голос
+MUSIC_LUFS = -26.0        # музика під голосом
+TARGET_LUFS = -13.0       # ціль для ролика
+PEAK_CEIL = -1.0          # стеля піку, dBFS (AAC при кодуванні трохи перевищує)
+MIN_REPEAT = 9.0          # не повторювати той самий файл частіше, ніж раз на 9 с
+
+B1 = [1.53512485958697, -2.69169618940638, 1.19839281085285]
+A1 = [1, -1.69065929318241, 0.73248077421585]
+B2 = [1.0, -2.0, 1.0]
+A2 = [1, -1.99004745483398, 0.99007225036621]
+
+
+def lufs(x):
+    """Миттєва гучність блоку (без гейтингу) — для окремих ефектів."""
+    if len(x) < 2400:
+        return -99.0
+    y = lfilter(B2, A2, lfilter(B1, A1, x))
+    return -0.691 + 10 * np.log10((y ** 2).mean() + 1e-12)
+
+
+def lufs_integrated(x):
+    """Інтегрована гучність за BS.1770 з гейтингом.
+
+    Без гейтингу тиша між фразами тягне значення вниз і ролик виходить
+    тихішим за ціль на 5–7 LU. Абсолютний гейт −70 LUFS, відносний −10 LU.
+    """
+    y = lfilter(B2, A2, lfilter(B1, A1, x))
+    blk, hop = int(0.4 * SR), int(0.1 * SR)
+    if len(y) < blk:
+        return lufs(x)
+    p = np.array([(y[i:i + blk] ** 2).mean() for i in range(0, len(y) - blk, hop)])
+    l = -0.691 + 10 * np.log10(p + 1e-12)
+    keep = p[l > -70]
+    if not len(keep):
+        return -99.0
+    rel = -0.691 + 10 * np.log10(keep.mean() + 1e-12) - 10
+    keep = p[(l > -70) & (l > rel)]
+    if not len(keep):
+        return -99.0
+    return -0.691 + 10 * np.log10(keep.mean() + 1e-12)
+
+
+def limiter(x, ceil_db=PEAK_CEIL, attack=0.003, release=0.12):
+    """М'який лімітер із пошуком уперед.
+
+    Просте масштабування піку не годиться: у мовлення великий крест-фактор,
+    і щоб підняти інтегровану гучність до −13 LUFS, пік довелося б пустити
+    далеко за 0 dBFS. Лімітер притискає тільки викиди.
+    """
+    ceil = 10 ** (ceil_db / 20)
+    env = np.abs(x)
+    la = int(attack * SR)
+    if la > 1:  # пошук уперед: згладжуємо обвідну максимумом у вікні
+        pad = np.concatenate([env, np.zeros(la)])
+        env = np.maximum.reduceat(pad, np.arange(0, len(pad) - la, 1)[:len(x)] )
+    g = np.minimum(1.0, ceil / (env + 1e-12))
+    # згладження спаду, щоб не було «накачування»
+    a = np.exp(-1.0 / (release * SR))
+    out = np.empty_like(g)
+    prev = 1.0
+    for i in range(len(g)):
+        prev = g[i] if g[i] < prev else a * prev + (1 - a) * g[i]
+        out[i] = prev
+    return x * out
+
+
+def load(path):
+    sr, a = wavfile.read(str(path))
+    a = a.astype(np.float64) / 32768.0
+    if a.ndim > 1:
+        a = a.mean(axis=1)
+    return resample_poly(a, SR, sr) if sr != SR else a
+
+
+def at_level(x, target):
+    head = x[:int(0.3 * SR)] if len(x) > int(0.3 * SR) else x
+    return x * 10 ** ((target - lufs(head)) / 20)
+
+
+def events(T, base, manifest):
+    """Де які ефекти ставити. Субтитри НЕ озвучуємо — правило гайдлайну."""
+    g = base - SFX_UNDER
+    ev = [(0.05, manifest["хук"], g + 7),
+          (T["title"]["a"], manifest["заголовок"], g),
+          (T["test"]["show"][0][0], manifest["картка"], g - 1),
+          (T["test"]["reveal"], manifest["правильна"], g + 2)]
+    tr, ch = manifest["склейки"], manifest["чипи"]
+    for i, c in enumerate(T["cuts"]):
+        ev.append((c - 0.03, tr[i % len(tr)], g))
+    for i, w in enumerate(T["words"]):
+        ev.append((w["a"] + 0.12, ch[i % len(ch)], g - 1))
+    return sorted(ev)
+
+
+def no_repeat(ev):
+    """Один і той самий файл не частіше, ніж раз на MIN_REPEAT секунд."""
+    last, out = {}, []
+    for t, name, g in ev:
+        if t - last.get(name, -99) < MIN_REPEAT:
+            continue
+        last[name] = t
+        out.append((t, name, g))
+    return out
+
+
+def main(voice_path, timeline_path, out_path, music=None):
+    _, v = wavfile.read(voice_path)
+    v = v.astype(np.float64) / 32768.0
+    w = int(0.4 * SR)
+    base = float(np.median([l for l in (lufs(v[i:i + w]) for i in range(0, len(v) - w, SR // 10)) if l > -50]))
+
+    manifest = json.load(open(Path(__file__).resolve().parent.parent / "refs" / "sfx.json"))
+    T = json.load(open(timeline_path))
+
+    mix = np.zeros(len(v))
+    for t, name, g in no_repeat(events(T, base, manifest)):
+        s = at_level(load(PACK / name), g)
+        i = int(t * SR)
+        n = min(len(s), len(mix) - i)
+        if n > 0 and i >= 0:
+            mix[i:i + n] += s[:n]
+    tail = int(0.25 * SR)
+    mix[-tail:] *= np.linspace(1, 0, tail)   # нічого не дзвенить після останнього слова
+
+    out = v + mix
+    if music:
+        m = load(music)
+        m = np.resize(m, len(v)) if len(m) < len(v) else m[:len(v)]
+        m = at_level(m, MUSIC_LUFS)
+        fade = int(1.2 * SR)
+        m[-fade:] *= np.linspace(1, 0, fade)
+        m[:int(0.3 * SR)] *= np.linspace(0, 1, int(0.3 * SR))
+        out = out + m
+
+    out *= 10 ** ((TARGET_LUFS - lufs_integrated(out)) / 20)
+    out = limiter(out)
+    # лімітер трохи знижує гучність — доводимо і притискаємо ще раз
+    out *= 10 ** ((TARGET_LUFS - lufs_integrated(out)) / 20)
+    out = limiter(out)
+    wavfile.write(out_path, SR, (np.clip(out, -1, 1) * 32767).astype(np.int16))
+    print(f"голос {base:.1f} LUFS · ефекти {SFX_UNDER:.0f} dB під голосом · "
+          f"музика {'є' if music else 'немає'} · ролик {lufs_integrated(out):.1f} LUFS · "
+          f"пік {20 * np.log10(np.abs(out).max()):.1f} dBFS")
+
+
+if __name__ == "__main__":
+    mu = sys.argv[sys.argv.index("--music") + 1] if "--music" in sys.argv else None
+    main(sys.argv[1], sys.argv[2], sys.argv[3], mu)
