@@ -83,9 +83,9 @@ def expand_to_silence(db, i0, i1, th):
     а м'яка атака («е‑систент», «ж», «с») починається значно нижче за нього.
     Детектор повідомляє початок фрази пізніше, ніж вона реально почалась,
     і різ падає всередину атаки. Тому від знайденої межі йдемо назовні,
-    поки рівень не впаде до шумової підлоги.
+    поки рівень не впаде до справжньої тиші — порога, який дав нам
+    silence_threshold, а не до порога виходу з гістерезису.
     """
-    th = floor
     lim = int(MAX_EXPAND / WIN)
     a = i0
     while a > 0 and i0 - a < lim and db[a - 1] > th:
@@ -297,18 +297,134 @@ def inside_word(t, words, tol=0.06):
     return None
 
 
-def check_plan(plan_path, words_path):
-    """Перевірка плану нарізки перед рендером."""
+def refine(plan, cut_audio, src_name, words=None, min_cut=0.12):
+    """Додати в план паузи, які стало видно вже на змонтованому звуку.
+
+    Пороги рахуються від самого матеріалу, а нарізка матеріал міняє: прибрали
+    довгі паузи — медіана мовлення й шумова підлога поїхали, і детектор бачить
+    те, чого не бачив на цілому файлі. Тому прибирання пауз повторюємо, доки
+    детектор не скаже «немає».
+    """
+    found = pauses(cut_audio)
+    if not found:
+        return plan, []
+    # межі сегментів у часі ЗМОНТОВАНОГО ролика
+    cum, marks = 0.0, []
+    for r in plan:
+        marks.append((cum, cum + (float(r[3]) - float(r[2])), float(r[2])))
+        cum += float(r[3]) - float(r[2])
+    # Детектор пауз має нижчу планку (-45 dB від мовлення), ніж перевірка
+    # меж (-55). Якщо гнати ітерацію до його мовчання, він починає різати
+    # м'які атаки й хвости слів — те саме «занадто обрізано». Тому кожну
+    # знайдену паузу звіряємо зі СТРОГИМ порогом тиші на вихідному звуці.
+    # Міряємо в ТОМУ САМОМУ звуці, де паузу знайдено (змонтованому), а не
+    # у вихіднику: пороги рахуються від матеріалу, і на різних файлах вони
+    # різні — перевірка мірила б не те, що знайшла.
+    sr, a0 = audio(cut_audio)
+    db = envelope(a0, sr)
+    th = silence_threshold(db)
+
+    def silent_run(t0, t1):
+        """Найдовший суцільний відрізок тиші всередині [t0, t1]."""
+        i0, i1 = int(t0 / WIN), min(int(t1 / WIN) + 1, len(db))
+        best = (0, 0)
+        s = None
+        for i in range(i0, i1):
+            if db[i] <= th:
+                if s is None:
+                    s = i
+            else:
+                if s is not None and i - s > best[1] - best[0]:
+                    best = (s, i)
+                s = None
+        if s is not None and i1 - s > best[1] - best[0]:
+            best = (s, i1)
+        return best[0] * WIN, best[1] * WIN
+
+    def truly_silent(t0, t1):
+        i0, i1 = int(t0 / WIN), max(int(t1 / WIN), int(t0 / WIN) + 1)
+        seg = db[i0:min(i1, len(db))]
+        return len(seg) > 0 and float(seg.max()) <= th
+
+    cuts = []
+    for a, d in found:
+        b = a + d
+        for c0, c1, x in marks:
+            if c0 <= a < c1:
+                if truly_silent(a, min(b, c1)):
+                    x0, x1 = x + (a - c0), x + (min(b, c1) - c0)
+                    # Ріжемо рівно по СУЦІЛЬНІЙ тиші всередині паузи, із
+                    # запасом на хвіст попереднього слова і на атаку
+                    # наступного. Розмітку whisper тут не питаємо: вона
+                    # ставить початок слова зарано, і через це блокувала
+                    # різи в справжніх проміжках. Що звучить — вирішує звук.
+                    r0, r1 = silent_run(a, min(b, c1))
+                    if r1 - r0 < min_cut + LEAD + TAIL:
+                        break
+                    x0 = x + (r0 + TAIL - c0)
+                    x1 = x + (r1 - LEAD - c0)
+                    # Беремо ПЕРЕТИН двох свідчень: суцільної тиші за енергією
+                    # і проміжку між словами за розміткою. Де вони згодні —
+                    # різати безпечно; де ні — не ріжемо взагалі. Коштує це
+                    # кількох десятих секунди пауз, зате жодного обрізаного
+                    # слова, а саме на обрізані слова скарга болючіша.
+                    if words:
+                        for w0, w1, _ in words:
+                            if w0 < x1 and w1 > x0:
+                                if w0 <= x0:
+                                    x0 = max(x0, w1)
+                                else:
+                                    x1 = min(x1, w0)
+                    if x1 - x0 >= min_cut:
+                        cuts.append((x0, x1))
+                break
+    out = []
+    for r in plan:
+        x, y = float(r[2]), float(r[3])
+        pieces = [(x, y)]
+        for ca, cb in cuts:
+            nxt = []
+            for px, py in pieces:
+                if ca > px and cb < py:
+                    nxt += [(px, ca), (cb, py)]
+                else:
+                    nxt.append((px, py))
+            pieces = nxt
+        for px, py in pieces:
+            if py - px > 0.25:
+                out.append([len(out), src_name, round(px, 3), round(py, 3)])
+    return out, cuts
+
+
+def check_plan(plan_path, words_path, audio_path=None):
+    """Перевірка плану нарізки перед рендером.
+
+    Вирішує ЗВУК, а не розмітка whisper. Whisper інколи розтягує слово на
+    дві-три секунди, накриваючи ним справжню паузу: на цьому матеріалі він
+    дав «української» 2.6 с і забракував три чисті межі поспіль. Тому його
+    підозра підтверджується лише тоді, коли в цій точці рівень вищий за
+    поріг тиші. Без audio_path перевірка лишається старою, суто за словами.
+    """
     plan = json.load(open(plan_path))
     words = json.load(open(words_path))
+    db = th = None
+    if audio_path:
+        sr, a = audio(audio_path)
+        db = envelope(a, sr)
+        th = silence_threshold(db)
     bad = []
     for row in plan:
         n, f, x, y = row[0], row[1], row[2], row[3]
         ws = words.get(f, [])
         for label, t in (("початок", x), ("кінець", y)):
             hit = inside_word(t, ws)
-            if hit:
-                bad.append(f"сегмент {n}: {label} {t} всередині слова «{hit[2].strip()}» ({hit[0]}–{hit[1]})")
+            if not hit:
+                continue
+            if db is not None:
+                i = min(int(t / WIN), len(db) - 1)
+                if db[i] <= th:        # у цій точці справжня тиша
+                    continue
+            bad.append(f"сегмент {n}: {label} {t} всередині слова «{hit[2].strip()}» ({hit[0]}–{hit[1]})")
     return bad
 
 
@@ -324,6 +440,7 @@ if __name__ == "__main__":
         a, b = snap(sys.argv[2], float(sys.argv[3]), float(sys.argv[4]))
         print(f"{a} {b}")
     elif mode == "plan":
-        bad = check_plan(sys.argv[2], sys.argv[3])
+        bad = check_plan(sys.argv[2], sys.argv[3],
+                         sys.argv[4] if len(sys.argv) > 4 else None)
         print("\n".join(bad) if bad else "усі межі чисті")
         sys.exit(1 if bad else 0)

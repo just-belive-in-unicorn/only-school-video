@@ -32,6 +32,9 @@ const PURPLE = MAIN;
 const YELLOW = ACCENT;
 const INK = '#000000';
 const ON_ACCENT: string = (T as any).on_accent ?? '#412402';
+/* Колір тексту поверх main — із токена предмета, а не «білий завжди».
+   У історії main (#EBA914) світлий: білий на ньому не проходить контраст. */
+const ON_MAIN: string = (T as any).on_main ?? '#FFFFFF';
 const RADIUS_S = 9;
 const SHADOW_CARD = '0 12px 40px rgba(0,0,0,0.12)';
 const GREEN = '#1FA971';
@@ -93,7 +96,10 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
             >
               {line.split(' ').map((word, wi) => {
                 const plain = word.replace(/\*/g, '');
-                const accAt = /\*/.test(word) ? plain.length - (plain.endsWith('?') ? 2 : 1) : -1;
+                // *СЛОВО* — акцент на все слово; БАНАН*А* — на одну літеру.
+                const whole = /^\*.*\*[?!,.]?$/.test(word);
+                const accAt = !whole && /\*/.test(word)
+                  ? plain.length - (plain.endsWith('?') ? 2 : 1) : -1;
                 return (
                   <span key={wi} style={{ display: 'inline-block', marginRight: 24, whiteSpace: 'nowrap' }}>
                     {plain.split('').map((ch, ci) => (
@@ -103,7 +109,7 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
                           display: 'inline-block',
                           fontFamily: 'Druk', fontSize: 112, lineHeight: '101px',
                           letterSpacing: '-0.05em',
-                          color: ci === accAt ? ACCENT : '#fff',
+                          color: whole || ci === accAt ? ACCENT : '#fff',
                           textShadow: '0 4px 24px rgba(0,0,0,0.45)',
                         }}
                       >
@@ -277,7 +283,7 @@ const Plate: React.FC<{
   });
   const k = Math.min(inS, outK);
   const bg = hero === 1 ? MAIN : ACCENT;
-  const fg = hero === 1 ? '#fff' : INK;
+  const fg = hero === 1 ? ON_MAIN : ON_ACCENT;
   return (
     <div
       style={{
@@ -321,11 +327,97 @@ const Plate: React.FC<{
 
 /** Заключна картка: конспект у каналі викладачки. Оформлення наше —
  *  чужі логотипи й фірмовий стиль месенджера не відтворюємо. */
+/** Стікер «Питання» (дизайн-система, §6): шапка кольору main з малим
+ *  підписом, біле тіло, питання по центру. Ставимо, коли питання лунає
+ *  в кадрі з іншого боку розмови. */
+const QuestionSticker: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
+  const q = (T as any).question;
+  if (!q) return null;
+  const a = Math.round(q.a * fps);
+  const b = Math.round(q.b * fps);
+  if (frame < a - 1 || frame > b) return null;
+  const inS = spring({ frame: frame - a, fps, config: { damping: 15, mass: 0.6, stiffness: 170 } });
+  const out = interpolate(frame, [b - 8, b], [1, 0], {
+    extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.cubic),
+  });
+  const k = Math.min(inS, out);
+  return (
+    <div
+      style={{
+        position: 'absolute', left: 220, width: 640,
+        bottom: 1920 - (SUB_TOP - 36),
+        opacity: k,
+        transform: `translateY(${interpolate(k, [0, 1], [24, 0])}px)`,
+      }}
+    >
+      <div
+        style={{
+          background: MAIN, color: ON_MAIN, borderRadius: '40px 40px 0 0',
+          padding: '18px 36px 14px', fontFamily: 'Gilroy', fontSize: 28,
+          letterSpacing: '0.02em', textTransform: 'uppercase',
+        }}
+      >
+        {q.label}
+      </div>
+      <div
+        style={{
+          background: '#fff', borderRadius: '0 0 40px 40px', padding: '36px 48px',
+          fontFamily: 'Gilroy', fontSize: 42, lineHeight: 1.15, color: INK,
+          textAlign: 'center', boxShadow: SHADOW_CARD,
+        }}
+      >
+        {q.text}
+      </div>
+    </div>
+  );
+};
+
 const CtaCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   const c = (T as any).cta;
   if (!c) return null;
   const a = Math.round(c.a * fps);
   if (frame < a) return null;
+  /* Варіант «кодове слово» (дизайн-система §1): фраза Body + саме слово на
+     пілюлі accent текстом on-accent. Слово в кадрі рівно один раз, тому
+     справжній скрін обрізаний так, щоб іншого кодового слова в ньому не було.
+     Точний скрін тут дозволений саме як соціальний доказ. */
+  if (c.code) {
+    const k = spring({ frame: frame - a, fps, config: { damping: 16, mass: 0.6, stiffness: 160 } });
+    const k2 = spring({ frame: frame - a - 9, fps, config: { damping: 15, mass: 0.55, stiffness: 170 } });
+    return (
+      <div
+        style={{
+          position: 'absolute', left: 120, width: 840, bottom: 1920 - (SUB_TOP - 36),
+          opacity: k, transform: `translateY(${interpolate(k, [0, 1], [28, 0])}px)`,
+        }}
+      >
+        <Img
+          src={staticFile(c.image)}
+          style={{ width: 840, display: 'block', borderRadius: 24, boxShadow: SHADOW_CARD }}
+        />
+        <div
+          style={{
+            marginTop: 28, opacity: k2,
+            transform: `translateY(${interpolate(k2, [0, 1], [12, 0])}px)`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18,
+            fontFamily: 'Gilroy', fontSize: 40, color: '#fff',
+            textShadow: '0 4px 24px rgba(0,0,0,0.45)',
+          }}
+        >
+          <span>{c.lead}</span>
+          <span
+            style={{
+              background: ACCENT, color: ON_ACCENT, borderRadius: 999,
+              padding: '0.076em 36px 0', height: 72, display: 'flex', alignItems: 'center',
+              fontSize: 44, fontWeight: 700, letterSpacing: '-0.01em',
+            }}
+          >
+            {c.code}
+          </span>
+        </div>
+      </div>
+    );
+  }
   const k = spring({ frame: frame - a, fps, config: { damping: 16, mass: 0.6, stiffness: 160 } });
   const k2 = spring({ frame: frame - a - 8, fps, config: { damping: 15, mass: 0.55, stiffness: 170 } });
   return (
@@ -428,6 +520,7 @@ export const Main: React.FC = () => {
       ))}
 
       <RuleCard frame={frame} fps={fps} />
+      <QuestionSticker frame={frame} fps={fps} />
       <Glare frame={frame} fps={fps} />
       <CtaCard frame={frame} fps={fps} />
     </AbsoluteFill>
