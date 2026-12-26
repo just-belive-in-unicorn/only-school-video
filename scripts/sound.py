@@ -22,7 +22,8 @@ from scipy.signal import lfilter, resample_poly
 SR = 48000
 PACK = Path(__file__).resolve().parent.parent / "assets" / "sfx"
 SFX_UNDER = 24.0          # наскільки ефекти тихіші за голос
-MUSIC_LUFS = -26.0        # музика під голосом
+MUSIC_UNDER = 16.0        # наскільки музика тихіша ЗА ГОЛОС, dB
+MUSIC_CAP = -26.0         # і не гучніше за це в абсолюті
 TARGET_LUFS = -13.0       # ціль для ролика
 PEAK_CEIL = -1.0          # стеля піку, dBFS (AAC при кодуванні трохи перевищує)
 MIN_REPEAT = 9.0          # не повторювати той самий файл частіше, ніж раз на 9 с
@@ -204,7 +205,10 @@ def main(voice_path, timeline_path, out_path, music=None):
     if music:
         m = load(music)
         m = np.resize(m, len(v)) if len(m) < len(v) else m[:len(v)]
-        m = at_level(m, MUSIC_LUFS)
+        # Рівень музики — ВІДНОСНИЙ. Абсолютні −26 LUFS працюють лише там,
+        # де голос записаний гучно: на тихому записі (−28 LUFS) музика на
+        # −26 виходить гучнішою за викладачку.
+        m = at_level(m, min(base - MUSIC_UNDER, MUSIC_CAP))
         fade = int(1.2 * SR)
         m[-fade:] *= np.linspace(1, 0, fade)
         m[:int(0.3 * SR)] *= np.linspace(0, 1, int(0.3 * SR))
@@ -217,7 +221,8 @@ def main(voice_path, timeline_path, out_path, music=None):
     out = limiter(out)
     wavfile.write(out_path, SR, (np.clip(out, -1, 1) * 32767).astype(np.int16))
     print(f"голос {base:.1f} LUFS · ефекти {SFX_UNDER:.0f} dB під голосом · "
-          f"музика {note or ('є' if music else 'немає')} · ролик {lufs_integrated(out):.1f} LUFS · "
+          f"музика {note or ('є' if music else 'немає')}"
+          f"{f' на {MUSIC_UNDER:.0f} dB під голосом' if music else ''} · ролик {lufs_integrated(out):.1f} LUFS · "
           f"пік {20 * np.log10(np.abs(out).max()):.1f} dBFS")
 
 

@@ -22,9 +22,12 @@ def catalog():
     return json.load(open(CATALOG))
 
 
-def mood_for(fmt):
-    c = catalog()
-    return c["настрій_за_формат" + "ом"].get((fmt or "").strip().lower())
+def moods_for(fmt):
+    """Настрої під формат, у порядку переваги."""
+    v = catalog()["настрій_за_форматом"].get((fmt or "").strip().lower())
+    if v is None:
+        return []
+    return [v] if isinstance(v, str) else list(v)
 
 
 def resolve(track, mood):
@@ -48,18 +51,23 @@ def resolve(track, mood):
 
 
 def pick(fmt, used=()):
-    """Трек під формат. Повертає (шлях, трек, настрій) або (None, None, настрій)."""
-    mood = mood_for(fmt)
-    if not mood:
+    """Трек під формат. Беремо перший настрій, під який є файли.
+
+    Повертає (шлях, трек, настрій) або (None, None, перший настрій).
+    """
+    moods = moods_for(fmt)
+    if not moods:
         return None, None, None
-    tracks = catalog()["настрої"][mood]["треки"]
-    found = [(resolve(t, mood), t) for t in tracks]
-    found = [(p, t) for p, t in found if p]
-    if not found:
-        return None, None, mood
-    fresh = [(p, t) for p, t in found if str(p) not in used]
-    p, t = (fresh or found)[0]
-    return p, t, mood
+    for mood in moods:
+        tracks = catalog()["настрої"][mood]["треки"]
+        found = [(resolve(t, mood), t) for t in tracks]
+        found = [(p, t) for p, t in found if p]
+        if not found:
+            continue
+        fresh = [(p, t) for p, t in found if str(p) not in used]
+        p, t = (fresh or found)[0]
+        return p, t, mood
+    return None, None, moods[0]
 
 
 def have():

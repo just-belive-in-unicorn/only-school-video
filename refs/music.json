@@ -1,80 +1,276 @@
 {
   "_про": "Фонова музика для розмовних рилсів ONLY SCHOOL. Добірки відділу, згруповані за настроєм. Поле source вказує, звідки трек: ig — бібліотека Instagram (накладається в застосунку), file — ліцензований файл у assets/music/.",
-
   "настрій_за_форматом": {
-    "скетч": "весела",
-    "пояснення": "стильна",
-    "розбір тесту": "глибока",
-    "опитування": "енергійна",
-    "лайфхак": "енергійна",
-    "заклик": "мотивуюча"
+    "скетч": [
+      "весела",
+      "класична"
+    ],
+    "пояснення": [
+      "класична",
+      "весела"
+    ],
+    "розбір тесту": [
+      "класична",
+      "глибока"
+    ],
+    "опитування": [
+      "весела",
+      "енергійна"
+    ],
+    "лайфхак": [
+      "весела",
+      "енергійна"
+    ],
+    "заклик": [
+      "мотивуюча",
+      "класична"
+    ]
   },
-
   "настрої": {
     "енергійна": {
       "коли": "лайфхаки, швидкі розбори, високий темп мовлення",
       "треки": [
-        { "назва": "Touch", "виконавець": "Adam Swim", "тривалість": "3:48", "source": "ig" },
-        { "назва": "50//50", "виконавець": "Vantage", "тривалість": "4:07", "source": "ig" },
-        { "назва": "Everyday People", "виконавець": "Prok & Fitch", "тривалість": "2:46", "source": "ig" },
-        { "назва": "Gotta Go Home (Club Mix)", "виконавець": "Boney M.", "тривалість": "4:26", "source": "ig" },
-        { "назва": "Soulful Strut", "виконавець": "Shogo Hamada & The J.S. Inspirations", "тривалість": "3:16", "source": "ig" },
-        { "назва": "Sun My Sweet Sun", "виконавець": "Red Axes", "тривалість": "5:32", "source": "ig" }
+        {
+          "назва": "Touch",
+          "виконавець": "Adam Swim",
+          "тривалість": "3:48",
+          "source": "ig"
+        },
+        {
+          "назва": "50//50",
+          "виконавець": "Vantage",
+          "тривалість": "4:07",
+          "source": "ig"
+        },
+        {
+          "назва": "Everyday People",
+          "виконавець": "Prok & Fitch",
+          "тривалість": "2:46",
+          "source": "ig"
+        },
+        {
+          "назва": "Gotta Go Home (Club Mix)",
+          "виконавець": "Boney M.",
+          "тривалість": "4:26",
+          "source": "ig"
+        },
+        {
+          "назва": "Soulful Strut",
+          "виконавець": "Shogo Hamada & The J.S. Inspirations",
+          "тривалість": "3:16",
+          "source": "ig"
+        },
+        {
+          "назва": "Sun My Sweet Sun",
+          "виконавець": "Red Axes",
+          "тривалість": "5:32",
+          "source": "ig"
+        }
       ]
     },
     "глибока": {
       "коли": "серйозна тема, розбір помилки, «чому це важливо»",
       "треки": [
-        { "назва": "Extraordinary Moment", "виконавець": "Chilløut, Soul Frequency, D'Michel leb", "тривалість": "", "source": "ig" },
-        { "назва": "biting bullets", "виконавець": "ridgeclub", "тривалість": "2:30", "source": "ig" },
-        { "назва": "hummingbird", "виконавець": "hiræth, énouement", "тривалість": "", "source": "ig" },
-        { "назва": "Liora", "виконавець": "Jason Fervento", "тривалість": "2:—", "source": "ig" },
-        { "назва": "Apocalypse (Slowed + Reverb)", "виконавець": "cloud9ine", "тривалість": "6:35", "source": "ig" },
-        { "назва": "silent nights", "виконавець": "ByErik", "тривалість": "1:50", "source": "ig" }
+        {
+          "назва": "Extraordinary Moment",
+          "виконавець": "Chilløut, Soul Frequency, D'Michel leb",
+          "тривалість": "",
+          "source": "ig"
+        },
+        {
+          "назва": "biting bullets",
+          "виконавець": "ridgeclub",
+          "тривалість": "2:30",
+          "source": "ig"
+        },
+        {
+          "назва": "hummingbird",
+          "виконавець": "hiræth, énouement",
+          "тривалість": "",
+          "source": "ig"
+        },
+        {
+          "назва": "Liora",
+          "виконавець": "Jason Fervento",
+          "тривалість": "2:—",
+          "source": "ig"
+        },
+        {
+          "назва": "Apocalypse (Slowed + Reverb)",
+          "виконавець": "cloud9ine",
+          "тривалість": "6:35",
+          "source": "ig"
+        },
+        {
+          "назва": "silent nights",
+          "виконавець": "ByErik",
+          "тривалість": "1:50",
+          "source": "ig"
+        }
       ]
     },
     "стильна": {
       "коли": "іміджеві ролики, бекстейдж, спокійна подача",
       "треки": [
-        { "назва": "Static Alliances", "виконавець": "promptgenix", "тривалість": "3:06", "source": "ig" },
-        { "назва": "I dropped the bottle", "виконавець": "Beaks", "тривалість": "2:42", "source": "ig" },
-        { "назва": "Soul Food", "виконавець": "Ruck P", "тривалість": "3:35", "source": "ig" },
-        { "назва": "A sprinkle of happiness", "виконавець": "asa palette cafe", "тривалість": "2:—", "source": "ig" },
-        { "назва": "Japanese Flute Beat", "виконавець": "Prod By BK", "тривалість": "2:11", "source": "ig" },
-        { "назва": "夢の続き -Instrumental-", "виконавець": "EVISBEATS", "тривалість": "4:35", "source": "ig" }
+        {
+          "назва": "Static Alliances",
+          "виконавець": "promptgenix",
+          "тривалість": "3:06",
+          "source": "ig"
+        },
+        {
+          "назва": "I dropped the bottle",
+          "виконавець": "Beaks",
+          "тривалість": "2:42",
+          "source": "ig"
+        },
+        {
+          "назва": "Soul Food",
+          "виконавець": "Ruck P",
+          "тривалість": "3:35",
+          "source": "ig"
+        },
+        {
+          "назва": "A sprinkle of happiness",
+          "виконавець": "asa palette cafe",
+          "тривалість": "2:—",
+          "source": "ig"
+        },
+        {
+          "назва": "Japanese Flute Beat",
+          "виконавець": "Prod By BK",
+          "тривалість": "2:11",
+          "source": "ig"
+        },
+        {
+          "назва": "夢の続き -Instrumental-",
+          "виконавець": "EVISBEATS",
+          "тривалість": "4:35",
+          "source": "ig"
+        }
       ]
     },
     "класична": {
       "коли": "складна тема, де потрібен академічний тон",
       "треки": [
-        { "назва": "Nocturne Op. 9 No. 2", "виконавець": "Frédéric Chopin, Pio Palumbo", "тривалість": "", "source": "ig" },
-        { "назва": "Act II: Marzipan", "виконавець": "George Balanchine's The Nutcracker", "тривалість": "", "source": "ig" },
-        { "назва": "Living in the Dark", "виконавець": "Myuu", "тривалість": "2:31", "source": "ig" },
-        { "назва": "Twin Peaks Theme (Instrumental)", "виконавець": "Angelo Badalamenti", "тривалість": "", "source": "ig" },
-        { "назва": "Creepy Simple Horror Background Ambience", "виконавець": "Zé Maré", "тривалість": "3:11", "source": "ig" },
-        { "назва": "The Blue Danube Waltz", "виконавець": "Royal Symphony Orchestra", "тривалість": "7:28", "source": "ig" }
+        {
+          "назва": "Nocturne Op. 9 No. 2",
+          "виконавець": "Frédéric Chopin, Pio Palumbo",
+          "тривалість": "",
+          "source": "ig"
+        },
+        {
+          "назва": "Act II: Marzipan",
+          "виконавець": "George Balanchine's The Nutcracker",
+          "тривалість": "",
+          "source": "ig"
+        },
+        {
+          "назва": "Living in the Dark",
+          "виконавець": "Myuu",
+          "тривалість": "2:31",
+          "source": "ig"
+        },
+        {
+          "назва": "Twin Peaks Theme (Instrumental)",
+          "виконавець": "Angelo Badalamenti",
+          "тривалість": "",
+          "source": "ig"
+        },
+        {
+          "назва": "Creepy Simple Horror Background Ambience",
+          "виконавець": "Zé Maré",
+          "тривалість": "3:11",
+          "source": "ig"
+        },
+        {
+          "назва": "The Blue Danube Waltz",
+          "виконавець": "Royal Symphony Orchestra",
+          "тривалість": "7:28",
+          "source": "ig"
+        }
       ]
     },
     "мотивуюча": {
       "коли": "про вступ, бали, результат, фінальні заклики",
       "треки": [
-        { "назва": "The Winner Takes It All (Arr. C. Davis for Orchestra)", "виконавець": "Philharmonia Orchestra", "тривалість": "", "source": "ig" },
-        { "назва": "Ungewiss (Live)", "виконавець": "Florian Christl, The Modern String Quintet", "тривалість": "", "source": "ig" },
-        { "назва": "Divenire", "виконавець": "Ludovico Einaudi", "тривалість": "6:43", "source": "ig" },
-        { "назва": "Ethereal (Live Strings Version)", "виконавець": "Txmy, Freya Ridings", "тривалість": "2:48", "source": "ig" },
-        { "назва": "Cornfield Chase", "виконавець": "Hans Zimmer", "тривалість": "2:07", "source": "ig" },
-        { "назва": "No Time for Caution", "виконавець": "Hans Zimmer", "тривалість": "4:07", "source": "ig" }
+        {
+          "назва": "The Winner Takes It All (Arr. C. Davis for Orchestra)",
+          "виконавець": "Philharmonia Orchestra",
+          "тривалість": "",
+          "source": "ig"
+        },
+        {
+          "назва": "Ungewiss (Live)",
+          "виконавець": "Florian Christl, The Modern String Quintet",
+          "тривалість": "",
+          "source": "ig"
+        },
+        {
+          "назва": "Divenire",
+          "виконавець": "Ludovico Einaudi",
+          "тривалість": "6:43",
+          "source": "ig"
+        },
+        {
+          "назва": "Ethereal (Live Strings Version)",
+          "виконавець": "Txmy, Freya Ridings",
+          "тривалість": "2:48",
+          "source": "ig"
+        },
+        {
+          "назва": "Cornfield Chase",
+          "виконавець": "Hans Zimmer",
+          "тривалість": "2:07",
+          "source": "ig"
+        },
+        {
+          "назва": "No Time for Caution",
+          "виконавець": "Hans Zimmer",
+          "тривалість": "4:07",
+          "source": "ig"
+        }
       ]
     },
     "весела": {
       "коли": "скетчі, меми, легкі формати",
       "треки": [
-        { "назва": "Just Chillin'", "виконавець": "Downtown Owl", "тривалість": "2:31", "source": "ig" },
-        { "назва": "Rasputin (Instrumental)", "виконавець": "Boney M.", "тривалість": "4:41", "source": "ig" },
-        { "назва": "Monkeys Spinning Monkeys", "виконавець": "Kevin MacLeod", "тривалість": "2:06", "source": "ig" },
-        { "назва": "Sneaky Sneaky", "виконавець": "Gold-Tiger", "тривалість": "1:49", "source": "ig" },
-        { "назва": "hungry cat", "виконавець": "Carpe, sakuracloud", "тривалість": "", "source": "ig" },
-        { "назва": "fish song", "виконавець": "Tenorio S.", "тривалість": "1:04", "source": "ig" }
+        {
+          "назва": "Just Chillin'",
+          "виконавець": "Downtown Owl",
+          "тривалість": "2:31",
+          "source": "ig"
+        },
+        {
+          "назва": "Rasputin (Instrumental)",
+          "виконавець": "Boney M.",
+          "тривалість": "4:41",
+          "source": "ig"
+        },
+        {
+          "назва": "Monkeys Spinning Monkeys",
+          "виконавець": "Kevin MacLeod",
+          "тривалість": "2:06",
+          "source": "ig"
+        },
+        {
+          "назва": "Sneaky Sneaky",
+          "виконавець": "Gold-Tiger",
+          "тривалість": "1:49",
+          "source": "ig"
+        },
+        {
+          "назва": "hungry cat",
+          "виконавець": "Carpe, sakuracloud",
+          "тривалість": "",
+          "source": "ig"
+        },
+        {
+          "назва": "fish song",
+          "виконавець": "Tenorio S.",
+          "тривалість": "1:04",
+          "source": "ig"
+        }
       ]
     }
   }
