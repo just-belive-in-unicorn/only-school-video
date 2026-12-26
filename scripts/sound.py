@@ -98,31 +98,63 @@ def at_level(x, target):
 
 
 def events(T, base, manifest):
-    """Де які ефекти ставити. Субтитри НЕ озвучуємо — правило гайдлайну.
-    Тест і підписи слів є не в кожному ролику."""
+    """Кожен ефект прив'язаний до конкретної візуальної зміни.
+
+    Правило гайдлайну (розділ 02): звук супроводжує появу елемента,
+    зникнення, склейку, наближення, ефект. Виняток — субтитри.
+    Тому список подій збирається з самого таймлайну, а не пишеться руками:
+    інакше нова анімація зʼявляється беззвучно й картинка розходиться зі
+    звуком.
+    """
     g = base - SFX_UNDER
-    ev = [(0.05, manifest["хук"], g + 7),
-          (T["title"]["a"], manifest["заголовок"], g)]
+    ev = []
+
+    def add(t, pool, gain):
+        ev.append([round(float(t), 3), pool, gain])
+
+    if T.get("title"):
+        add(0.05, [manifest["хук"]], g + 7)
+        add(T["title"]["a"], [manifest["заголовок"]], g)
+    for c in T.get("cuts", []):
+        add(c - 0.03, manifest["склейки"], g)
+    for t in T.get("transitions", []):
+        add(t - 0.10, manifest.get("перехід", manifest["склейки"]), g + 3)
+    card = T.get("card")
+    if card:
+        add(card["a"], [manifest["картка"]], g - 1)
+        for p in card.get("pairs", []):
+            add(p["a"], manifest.get("елемент", manifest["чипи"]), g - 1)
+    cta = T.get("cta")
+    if cta:
+        add(cta["a"], [manifest["картка"]], g - 1)
+        add(cta["a"] + 0.27, manifest.get("елемент", manifest["чипи"]), g - 2)
     test = T.get("test")
     if test:
-        ev.append((test["show"][0][0], manifest["картка"], g - 1))
-        ev.append((test["reveal"], manifest["правильна"], g + 2))
-    tr, ch = manifest["склейки"], manifest["чипи"]
-    for i, c in enumerate(T.get("cuts", [])):
-        ev.append((c - 0.03, tr[i % len(tr)], g))
-    for i, w in enumerate(T.get("words") or []):
-        ev.append((w["a"] + 0.12, ch[i % len(ch)], g - 1))
-    return sorted(ev)
+        add(test["show"][0][0], [manifest["картка"]], g - 1)
+        add(test["reveal"], [manifest["правильна"]], g + 2)
+    for w in (T.get("words") or []):
+        add(w["a"] + 0.12, manifest["чипи"], g - 1)
+    return sorted(ev, key=lambda e: e[0])
 
 
-def no_repeat(ev):
-    """Один і той самий файл не частіше, ніж раз на MIN_REPEAT секунд."""
+def pick(ev):
+    """Вибір файлу під кожну подію.
+
+    Жодна подія не зникає: якщо той самий файл звучав менш ніж MIN_REPEAT
+    секунд тому, беремо наступний із пулу. Стара версія просто викидала
+    подію — і візуальна зміна лишалася беззвучною.
+    """
     last, out = {}, []
-    for t, name, g in ev:
-        if t - last.get(name, -99) < MIN_REPEAT:
-            continue
-        last[name] = t
-        out.append((t, name, g))
+    for t, pool, gain in ev:
+        choice = None
+        for name in pool:
+            if t - last.get(name, -99) >= MIN_REPEAT:
+                choice = name
+                break
+        if choice is None:
+            choice = min(pool, key=lambda n: last.get(n, -99))
+        last[choice] = t
+        out.append((t, choice, gain))
     return out
 
 
@@ -136,7 +168,7 @@ def main(voice_path, timeline_path, out_path, music=None):
     T = json.load(open(timeline_path))
 
     mix = np.zeros(len(v))
-    for t, name, g in no_repeat(events(T, base, manifest)):
+    for t, name, g in pick(events(T, base, manifest)):
         s = at_level(load(PACK / name), g)
         i = int(t * SR)
         n = min(len(s), len(mix) - i)
@@ -145,6 +177,9 @@ def main(voice_path, timeline_path, out_path, music=None):
     tail = int(0.25 * SR)
     mix[-tail:] *= np.linspace(1, 0, tail)   # нічого не дзвенить після останнього слова
 
+    # окрема доріжка ефектів — для перевірки збігу зі змінами на екрані
+    wavfile.write(str(Path(out_path).with_name("sfx_only.wav")), SR,
+                  (np.clip(mix, -1, 1) * 32767).astype(np.int16))
     out = v + mix
     if music:
         m = load(music)

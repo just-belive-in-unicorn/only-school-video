@@ -198,6 +198,37 @@ def main(video, timeline_path, expect=None):
         bad = {k: v2[:10] for k, v2 in drop.items() if v2}
         (fails if bad else oks).append(f"пропуски елементів у кадрах: {bad if bad else 'немає'}")
 
+    # Кожен ефект прив'язаний до візуальної зміни, і жодна зміна не німа.
+    sfx = Path(video).parent / "sfx_only.wav" if False else Path("sfx_only.wav")
+    if sfx.exists():
+        import numpy as _np
+        from scipy.io import wavfile as _wf
+        _sr, _m = _wf.read(str(sfx))
+        _m = _np.abs(_m.astype(float) / 32768)
+        _w = int(0.01 * _sr)
+        _en = _np.array([_m[i * _w:(i + 1) * _w].max() for i in range(len(_m) // _w)])
+        _th = _en.max() * 0.06
+        onsets, i = [], 0
+        while i < len(_en):
+            if _en[i] > _th:
+                onsets.append(round(i * 0.01, 2))
+                while i < len(_en) and _en[i] > _th * 0.5:
+                    i += 1
+                i += 8
+            else:
+                i += 1
+        vis = sorted({round(float(t), 2) for t in
+                      [T["title"]["a"]] + list(T.get("cuts", [])) + list(T.get("transitions", []))
+                      + ([T["card"]["a"]] + [p["a"] for p in T["card"].get("pairs", [])] if T.get("card") else [])
+                      + ([T["cta"]["a"]] if T.get("cta") else [])
+                      + ([T["test"]["show"][0][0], T["test"]["reveal"]] if T.get("test") else [])})
+        mute = [t for t in vis if not any(abs(t - o) < 0.16 for o in onsets)]
+        # затухання ефекту в межах 0.8 с після події — не окремий ефект
+        orphan = [o for o in onsets
+                  if o > 0.2 and not any(-0.22 < o - t < 0.8 for t in vis)]
+        (fails if mute else oks).append(f"зміни без звуку: {mute if mute else 'немає'}")
+        (fails if orphan else oks).append(f"звук без зміни на екрані: {orphan if orphan else 'немає'}")
+
     print("\n".join("  ✓ " + s for s in oks))
     print("\n".join("  ✗ " + s for s in fails))
     return 1 if fails else 0
