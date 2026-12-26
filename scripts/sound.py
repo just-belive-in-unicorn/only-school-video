@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """ONLY SCHOOL — саунд-дизайн: ефекти, музика, фінальна гучність.
 
-  python3 sound.py voice.wav timeline.json out.wav [--music track.mp3]
+  python3 sound.py voice.wav timeline.json out.wav [--music auto|track.mp3]
+
+Музика підставляється сама: `--music auto` бере настрій за форматом із
+timeline.json і трек із refs/music.json. Нічого питати не треба.
 
 Рівні (перевірені на матеріалі ONLY SCHOOL і узгоджені з керівником відділу):
   ефекти   24–25 dB тихіше за голос   (гучніше — вони «лізуть» поверх мови)
@@ -158,6 +161,20 @@ def pick(ev):
     return out
 
 
+def resolve_music(music, T):
+    """`auto` → трек за форматом ролика. Інакше — шлях як є."""
+    if music != "auto":
+        return music, None
+    import music as M
+    fmt = T.get("format") or T.get("формат")
+    path, track, mood = M.pick(fmt or "")
+    if path:
+        return str(path), f"{mood}: {track['виконавець']} — {track['назва']}"
+    if mood:
+        return None, f"настрій «{mood}», але файлів немає — роблю без музики"
+    return None, "формат не вказано — роблю без музики"
+
+
 def main(voice_path, timeline_path, out_path, music=None):
     _, v = wavfile.read(voice_path)
     v = v.astype(np.float64) / 32768.0
@@ -166,6 +183,9 @@ def main(voice_path, timeline_path, out_path, music=None):
 
     manifest = json.load(open(Path(__file__).resolve().parent.parent / "refs" / "sfx.json"))
     T = json.load(open(timeline_path))
+    note = None
+    if music:
+        music, note = resolve_music(music, T)
 
     mix = np.zeros(len(v))
     for t, name, g in pick(events(T, base, manifest)):
@@ -197,7 +217,7 @@ def main(voice_path, timeline_path, out_path, music=None):
     out = limiter(out)
     wavfile.write(out_path, SR, (np.clip(out, -1, 1) * 32767).astype(np.int16))
     print(f"голос {base:.1f} LUFS · ефекти {SFX_UNDER:.0f} dB під голосом · "
-          f"музика {'є' if music else 'немає'} · ролик {lufs_integrated(out):.1f} LUFS · "
+          f"музика {note or ('є' if music else 'немає')} · ролик {lufs_integrated(out):.1f} LUFS · "
           f"пік {20 * np.log10(np.abs(out).max()):.1f} dBFS")
 
 
