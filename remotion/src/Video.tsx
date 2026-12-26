@@ -215,23 +215,18 @@ const RuleCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
           style={{
             marginTop: -12, background: '#fff', border: `3px solid ${ACCENT}`,
             borderRadius: RADIUS_S, borderTopLeftRadius: 0,
-            padding: '28px 32px 28px', boxShadow: SHADOW_CARD, textAlign: 'left',
+            padding: '24px 24px 24px', boxShadow: SHADOW_CARD, textAlign: 'left',
           }}
         >
-          <div style={{ fontFamily: 'Gilroy', fontSize: 34, lineHeight: '44px', color: INK }}>
-            {card.rule}
+          <div
+            style={{
+              background: MAIN, color: '#fff', borderRadius: 24,
+              padding: '16px 26px 12px', fontFamily: 'Gilroy', fontSize: 38,
+              lineHeight: '44px', letterSpacing: '-0.01em', textAlign: 'center',
+            }}
+          >
+            {card.formula}
           </div>
-          {card.formula ? (
-            <div
-              style={{
-                marginTop: 20, background: MAIN, color: '#fff', borderRadius: 24,
-                padding: '14px 24px 10px', fontFamily: 'Gilroy', fontSize: 34,
-                lineHeight: '40px', letterSpacing: '-0.01em',
-              }}
-            >
-              {card.formula}
-            </div>
-          ) : null}
         </div>
       </div>
 
@@ -307,7 +302,7 @@ const Plate: React.FC<{
                   {bare === hl ? (
                     <>
                       {bare.slice(0, -1)}
-                      <span style={{ color: ACCENT, fontWeight: 600 }}>{bare.slice(-1)}</span>
+                      <span style={{ color: ACCENT }}>{bare.slice(-1)}</span>
                       {w.endsWith(',') ? ',' : ''}
                     </>
                   ) : w}
@@ -346,7 +341,7 @@ const CtaCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
           <div style={{ width: 24, height: 30, borderRadius: 4, background: '#fff' }} />
         </div>
         <div>
-          <div style={{ fontFamily: 'Gilroy', fontSize: 30, color: INK, fontWeight: 600 }}>{c.title}</div>
+          <div style={{ fontFamily: 'Gilroy', fontSize: 30, color: INK }}>{c.title}</div>
           <div style={{ fontFamily: 'Gilroy', fontSize: 24, color: '#8A8A94' }}>{c.channel}</div>
         </div>
       </div>
