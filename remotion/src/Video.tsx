@@ -89,13 +89,23 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
           const d = a + li * 3;
           const p = Math.min(Math.max((frame - d) / 12, 0), 1);
           const e = 1 - Math.pow(1 - p, 3);
+          // Анімація рядка — з таймлайну. Ніякого overflow: hidden і маски:
+          // саме обрізання краєм маски давало зникнення окремих рядків.
+          const anim = (T as any).title.anim ?? 'rise';
+          const tr =
+            anim === 'throw-in'
+              ? `translate3d(${(1 - e) * (li % 2 ? 1 : -1) * 280}px, 0, 0)`
+              : anim === 'flip-down'
+              ? `perspective(900px) rotateX(${(1 - e) * -74}deg) translate3d(0, ${(1 - e) * -18}px, 0)`
+              : `translate3d(0, ${(1 - e) * 44}px, 0)`;
           return (
             <div
               key={li}
               style={{
                 height: 112, display: 'flex', justifyContent: 'center', alignItems: 'flex-end',
-                transform: `translate3d(0, ${(1 - e) * 44}px, 0)`,
-                opacity: e,
+                transform: tr,
+                transformOrigin: anim === 'flip-down' ? 'center top' : 'center',
+                opacity: anim === 'throw-in' ? Math.min(1, p * 3) : e,
               }}
             >
               {line.split(' ').map((word, wi) => {
@@ -650,6 +660,15 @@ export const Main: React.FC = () => {
   return (
     <AbsoluteFill style={{ background: '#000' }}>
       <Img src={staticFile(`f/${pad(n)}.jpg`)} style={{ width: 1080, height: 1920 }} />
+      {/* Затемнення знизу: клавіатура й нижня частина кадру світлі й строкаті,
+          через них плашки й картки читалися важче. Градієнт постійний, тож
+          не створює візуальної зміни й не потребує звуку. */}
+      <AbsoluteFill
+        style={{
+          background:
+            'linear-gradient(to top, rgba(0,0,0,0.64) 0%, rgba(0,0,0,0.56) 18%, rgba(0,0,0,0.40) 34%, rgba(0,0,0,0.22) 46%, rgba(0,0,0,0.08) 56%, rgba(0,0,0,0) 64%)',
+        }}
+      />
       {glow > 0 ? (
         <AbsoluteFill style={{ boxShadow: `inset 0 0 120px 26px rgba(31,169,113,${glow * 0.55})` }} />
       ) : null}
