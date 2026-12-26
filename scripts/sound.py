@@ -22,7 +22,7 @@ from scipy.signal import lfilter, resample_poly
 SR = 48000
 PACK = Path(__file__).resolve().parent.parent / "assets" / "sfx"
 SFX_UNDER = 24.0          # наскільки ефекти тихіші за голос
-MUSIC_UNDER = 22.0        # наскільки музика тихіша ЗА ГОЛОС, dB — фон, а не партнер
+MUSIC_UNDER = 26.0        # наскільки музика тихіша ЗА ГОЛОС, dB — ледь відчутний фон
 MUSIC_CAP = -26.0         # і не гучніше за це в абсолюті
 TARGET_LUFS = -13.0       # ціль для ролика
 PEAK_CEIL = -1.0          # стеля піку, dBFS (AAC при кодуванні трохи перевищує)
