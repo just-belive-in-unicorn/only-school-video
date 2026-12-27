@@ -21,7 +21,7 @@ from scipy.signal import lfilter, resample_poly
 
 SR = 48000
 PACK = Path(__file__).resolve().parent.parent / "assets" / "sfx"
-SFX_UNDER = 30.0          # ефекти під голосом, dB — акцент, а не подія
+SFX_UNDER = 36.0          # ефекти під голосом, dB — підкреслюють зміну, не оголошують її
 MUSIC_UNDER = 32.0        # музика під голосом, dB — ледь відчутний фон
 MUSIC_CAP = -26.0         # і не гучніше за це в абсолюті
 TARGET_LUFS = -13.0       # ціль для ролика
@@ -136,12 +136,12 @@ def events(T, base, manifest):
         ev.append([round(float(t), 3), pool, gain])
 
     if T.get("title"):
-        add(0.05, [manifest["хук"]], g + 7)
+        add(0.05, [manifest["хук"]], g + 3)
         add(T["title"]["a"], [manifest["заголовок"]], g)
     for c in T.get("cuts", []):
         add(c - 0.03, manifest["склейки"], g)
     for t in T.get("transitions", []):
-        add(t - 0.10, manifest.get("перехід", manifest["склейки"]), g + 3)
+        add(t - 0.10, manifest.get("перехід", manifest["склейки"]), g + 1)
     card = T.get("card")
     if card:
         add(card["a"], [manifest["картка"]], g - 1)
@@ -167,7 +167,7 @@ def events(T, base, manifest):
     test = T.get("test")
     if test:
         add(test["show"][0][0], [manifest["картка"]], g - 1)
-        add(test["reveal"], [manifest["правильна"]], g + 2)
+        add(test["reveal"], [manifest["правильна"]], g + 1)
     for w in (T.get("words") or []):
         add(w["a"] + 0.12, manifest["чипи"], g - 1)
     return sorted(ev, key=lambda e: e[0])
