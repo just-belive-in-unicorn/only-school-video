@@ -39,6 +39,9 @@ const ON_MAIN: string = (T as any).on_main ?? '#FFFFFF';
    #B61D70 ледь відрізняється від тла. Фірмовий помаранчевий світліший і
    лишає accent за плашками субтитрів. */
 const TITLE_ACC: string = (T as any).title_accent ?? ACCENT;
+/* Кегль заголовка — з таймлайну: довгий заголовок у три рядки на 112 px
+   важчий за кадр, у якому він стоїть. */
+const TSIZE: number = (T as any).title?.size ?? 112;
 const RADIUS_S = 9;
 const SHADOW_CARD = '0 12px 40px rgba(0,0,0,0.12)';
 const GREEN = '#1FA971';
@@ -102,7 +105,7 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
             <div
               key={li}
               style={{
-                height: 112, display: 'flex', justifyContent: 'center', alignItems: 'flex-end',
+                height: TSIZE, display: 'flex', justifyContent: 'center', alignItems: 'flex-end',
                 transform: tr,
                 transformOrigin: anim === 'flip-down' ? 'center top' : 'center',
                 opacity: anim === 'throw-in' ? Math.min(1, p * 3) : e,
@@ -121,7 +124,7 @@ const Title: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
                         key={ci}
                         style={{
                           display: 'inline-block',
-                          fontFamily: 'Druk', fontSize: 112, lineHeight: '101px',
+                          fontFamily: 'Druk', fontSize: TSIZE, lineHeight: `${Math.round(TSIZE * 0.9)}px`,
                           letterSpacing: '-0.05em',
                           color: whole || ci === accAt ? TITLE_ACC : '#fff',
                           textShadow: '0 4px 24px rgba(0,0,0,0.45)',
@@ -422,7 +425,7 @@ const EduCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
                         <span
                           style={{
                             fontFamily: 'Gilroy', fontSize: 36, color: INK, whiteSpace: 'nowrap',
-                            background: wi === c.chain.length - 1 ? MAIN : 'rgba(0,0,0,0.05)',
+                            background: !c.result && wi === c.chain.length - 1 ? MAIN : 'rgba(0,0,0,0.05)',
                             borderRadius: 999, padding: '0.076em 20px 0', height: 62,
                             display: 'flex', alignItems: 'center', flexShrink: 0,
                             opacity: p, transform: `translateY(${(1 - p) * 10}px)`,
@@ -433,6 +436,28 @@ const EduCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
                       </React.Fragment>
                     );
                   })}
+                </div>
+              ) : null}
+              {c.result ? (
+                <div
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 14,
+                    opacity: Math.min(Math.max((frame - (a + 6 + (c.chain ? c.chain.length : 0) * 7 + 6)) / 10, 0), 1),
+                  }}
+                >
+                  <svg width="30" height="20" viewBox="0 0 30 20" style={{ flexShrink: 0 }}>
+                    <path d="M3 10h22M20 4l6 6-6 6" fill="none" stroke={MAIN}
+                          strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span
+                    style={{
+                      fontFamily: 'Gilroy', fontSize: 44, color: ON_MAIN, background: MAIN,
+                      borderRadius: 999, padding: '0.076em 28px 0', height: 72,
+                      display: 'flex', alignItems: 'center',
+                    }}
+                  >
+                    {c.result}
+                  </span>
                 </div>
               ) : null}
               {c.items ? (
