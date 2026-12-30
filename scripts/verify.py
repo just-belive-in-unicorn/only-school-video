@@ -64,7 +64,12 @@ def transcribe(path):
     return [[w.start, w.end, w.word] for s in segs for w in s.words]
 
 
-MUSIC_MIN_UNDER = 30.0   # мінімальний відрив музики від голосу
+MUSIC_MIN_UNDER = 36.0   # мінімальний відрив музики від голосу
+
+
+def _np_isfinite(x):
+    import math
+    return isinstance(x, float) and math.isfinite(x)
 
 
 def timed_elements(T):
@@ -77,7 +82,7 @@ def timed_elements(T):
     out = []
     if T.get("title"):
         out.append(("заголовок", T["title"]["a"]))
-    for key in ("card", "cta", "question"):
+    for key in ("card", "cta", "question", "caption"):
         if T.get(key):
             out.append((key, T[key]["a"]))
     for i, e in enumerate(T.get("edu") or []):
@@ -137,7 +142,10 @@ def main(video, timeline_path, expect=None):
         mp = Path("music_only.wav")
     if mp.exists() and os.path.getsize(mp) > 4000:
         import sound as _S
-        mus = _S.lufs_integrated(_S.load(str(mp)))
+        _m = _S.load(str(mp))
+        mus = _S.lufs_integrated(_m)
+        if not _np_isfinite(mus) or mus < -65:
+            mus = _S.lufs(_m)      # нижче гейта BS.1770 інтегральний рівень брехливий
         voc = _S.lufs_integrated(_S.load("voice.wav")) if os.path.exists("voice.wav") else None
         if voc is not None:
             d = voc - mus

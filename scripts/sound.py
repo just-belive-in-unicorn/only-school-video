@@ -22,7 +22,7 @@ from scipy.signal import lfilter, resample_poly
 SR = 48000
 PACK = Path(__file__).resolve().parent.parent / "assets" / "sfx"
 SFX_UNDER = 36.0          # ефекти під голосом, dB — підкреслюють зміну, не оголошують її
-MUSIC_UNDER = 32.0        # музика під голосом, dB — ледь відчутний фон
+MUSIC_UNDER = 38.0        # музика під голосом, dB — присутня, але не чутна окремо
 MUSIC_CAP = -26.0         # і не гучніше за це в абсолюті
 TARGET_LUFS = -13.0       # ціль для ролика
 PEAK_CEIL = -1.0          # стеля піку, dBFS (AAC при кодуванні трохи перевищує)
@@ -104,7 +104,10 @@ def at_level(x, target):
     це дало +17.4 dB: музика йшла врівень із голосом.
     """
     cur = lufs_integrated(x)
-    if not np.isfinite(cur):
+    if not np.isfinite(cur) or cur < -65:
+        # Нижче абсолютного гейта BS.1770 (−70 LUFS) інтегральний рівень
+        # перестає щось означати: гейт викидає майже весь матеріал.
+        # Для дуже тихого — міряємо без гейта.
         cur = lufs(x)
     return x * 10 ** ((target - cur) / 20)
 
@@ -164,6 +167,9 @@ def events(T, base, manifest):
     q = T.get("question")
     if q:
         add(q["a"], [manifest["картка"]], g - 1)
+    cap = T.get("caption")
+    if cap:
+        add(cap["a"], [manifest["заголовок"]], g - 1)
     test = T.get("test")
     if test:
         add(test["show"][0][0], [manifest["картка"]], g - 1)

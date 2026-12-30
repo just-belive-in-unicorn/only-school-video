@@ -355,6 +355,27 @@ const PuzzleIcon: React.FC = () => (
   </svg>
 );
 
+/** Гадюка, згорнута у вісімку — саме це й робить мнемоніку мнемонікою:
+ *  форма змії підказує цифру. Малюємо, а не підписуємо словами. */
+const SnakeEight: React.FC<{ p: number }> = ({ p }) => {
+  const L = 560;
+  return (
+    <svg width="150" height="196" viewBox="0 0 120 160" style={{ flexShrink: 0 }}>
+      <path
+        d="M46 150 C18 142 16 112 40 100 C64 88 88 76 86 52 C84 28 58 18 44 34 C30 50 46 66 70 76 C100 88 108 124 84 142 C72 151 58 154 46 150"
+        fill="none" stroke={MAIN} strokeWidth="13" strokeLinecap="round"
+        strokeDasharray={L} strokeDashoffset={L * (1 - p)}
+      />
+      <g opacity={Math.max(0, (p - 0.78) / 0.22)}>
+        <circle cx="46" cy="150" r="11" fill={MAIN} />
+        <circle cx="42" cy="147" r="2.6" fill="#fff" />
+        <path d="M36 155 l-11 4 M36 155 l-11 -1" stroke={ACCENT} strokeWidth="2.6"
+              strokeLinecap="round" fill="none" />
+      </g>
+    </svg>
+  );
+};
+
 const EduCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
   const e = (T as any).edu as any[] | undefined;
   if (!e) return null;
@@ -373,7 +394,7 @@ const EduCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
           <div
             key={`e${i}`}
             style={{
-              position: 'absolute', left: 150, width: 780,
+              position: 'absolute', left: (1080 - (c.width ?? 780)) / 2, width: c.width ?? 780,
               bottom: 1920 - (SUB_TOP - 36), opacity: k,
               transform: `translateY(${interpolate(k, [0, 1], [24, 0])}px)`,
             }}
@@ -406,10 +427,45 @@ const EduCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
                 display: 'flex', flexDirection: 'column', gap: 18,
               }}
             >
+              {c.search ? (
+                <div
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 16, height: 72,
+                    background: 'rgba(0,0,0,0.05)', borderRadius: 999, padding: '0 28px',
+                    opacity: Math.min(Math.max((frame - (a + 4)) / 9, 0), 1),
+                  }}
+                >
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke={ACCENT}
+                       strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0 }}>
+                    <circle cx="10.5" cy="10.5" r="7" />
+                    <path d="M16 16l5 5" />
+                  </svg>
+                  <span style={{ fontFamily: 'Gilroy', fontSize: 36, color: 'rgba(0,0,0,0.56)',
+                                 paddingTop: '0.076em' }}>
+                    {c.search}
+                  </span>
+                </div>
+              ) : null}
+              {c.image ? (
+                <Img
+                  src={staticFile(c.image)}
+                  style={{
+                    width: '100%', display: 'block', borderRadius: 24,
+                    boxShadow: SHADOW_CARD,
+                    opacity: Math.min(Math.max((frame - (a + 12)) / 10, 0), 1),
+                    transform: `scale(${0.96 + 0.04 * Math.min(Math.max((frame - (a + 12)) / 10, 0), 1)})`,
+                  }}
+                />
+              ) : null}
               {c.note ? (
                 <div style={{ fontFamily: 'Gilroy', fontSize: 34, color: 'rgba(0,0,0,0.56)' }}>{c.note}</div>
               ) : null}
               {c.chain ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+                  {c.snake ? (
+                    <SnakeEight p={Math.min(Math.max((frame - (a + 4)) / 26, 0), 1)} />
+                  ) : null}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16, flex: 1 }}>
                 <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'nowrap', gap: 10 }}>
                   {c.chain.map((w: string, wi: number) => {
                     const d = a + 6 + wi * 7;
@@ -437,8 +493,7 @@ const EduCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
                     );
                   })}
                 </div>
-              ) : null}
-              {c.result ? (
+                {c.result ? (
                 <div
                   style={{
                     display: 'flex', alignItems: 'center', gap: 14,
@@ -458,6 +513,9 @@ const EduCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
                   >
                     {c.result}
                   </span>
+                </div>
+                ) : null}
+                  </div>
                 </div>
               ) : null}
               {c.items ? (
@@ -488,6 +546,53 @@ const EduCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
         );
       })}
     </>
+  );
+};
+
+/** Репліка іншого боку розмови — набором Druk, не карткою.
+
+ *  Картка в смузі субтитрів перебивала попередню візуалізацію: два
+ *  прямокутники поспіль на одному місці читаються як одне ціле, що
+ *  змінилося. Набір стоїть вище й не займає місце картки. */
+const Caption: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
+  const c = (T as any).caption;
+  if (!c) return null;
+  const a = Math.round(c.a * fps);
+  const b = Math.round(c.b * fps);
+  if (frame < a - 1 || frame > b) return null;
+  const out = interpolate(frame, [b - 9, b], [1, 0], {
+    extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.cubic),
+  });
+  const size = c.size ?? 72;
+  const lines = String(c.text).split('<br>');
+  return (
+    <div style={{ position: 'absolute', left: 120, right: 120, top: c.top ?? 720, opacity: out }}>
+      {lines.map((ln: string, li: number) => {
+        const d = a + li * 3;
+        const p = Math.min(Math.max((frame - d) / 12, 0), 1);
+        const e = 1 - Math.pow(1 - p, 3);
+        return (
+          <div
+            key={li}
+            style={{
+              height: size, display: 'flex', justifyContent: 'center', alignItems: 'flex-end',
+              transform: `translate3d(${(1 - e) * (li % 2 ? 1 : -1) * 240}px, 0, 0)`,
+              opacity: Math.min(1, p * 3),
+            }}
+          >
+            <span
+              style={{
+                fontFamily: 'Druk', fontSize: size, lineHeight: `${Math.round(size * 0.9)}px`,
+                letterSpacing: '-0.05em', textTransform: 'uppercase', color: '#fff',
+                textShadow: '0 4px 24px rgba(0,0,0,0.45)', whiteSpace: 'nowrap',
+              }}
+            >
+              {ln}
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 };
 
@@ -555,7 +660,7 @@ const CtaCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
     const k = spring({ frame: frame - a, fps, config: { damping: 16, mass: 0.6, stiffness: 160 } });
     const k2 = spring({ frame: frame - a - 9, fps, config: { damping: 15, mass: 0.55, stiffness: 170 } });
     const k3 = spring({ frame: frame - a - 16, fps, config: { damping: 15, mass: 0.55, stiffness: 170 } });
-    const W = 640;
+    const W = 520;
     const caret = Math.floor((frame - a) / 15) % 2 === 0 ? 1 : 0.15;
     return (
       <div
@@ -567,7 +672,7 @@ const CtaCard: React.FC<{ frame: number; fps: number }> = ({ frame, fps }) => {
       >
         <Img
           src={staticFile(c.image)}
-          style={{ width: W, display: 'block', borderRadius: RADIUS_S, boxShadow: SHADOW_CARD }}
+          style={{ width: W, display: 'block', borderRadius: 24, boxShadow: SHADOW_CARD }}
         />
         <div
           style={{
@@ -719,6 +824,7 @@ export const Main: React.FC = () => {
       <RuleCard frame={frame} fps={fps} />
       <EduCard frame={frame} fps={fps} />
       <QuestionSticker frame={frame} fps={fps} />
+      <Caption frame={frame} fps={fps} />
       <Glare frame={frame} fps={fps} />
       <CtaCard frame={frame} fps={fps} />
     </AbsoluteFill>
